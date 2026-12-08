@@ -1054,9 +1054,9 @@ export class HeroMapEngine {
       const focusStartY = lerp(bistroPt.y, departAnchor.y, 0.16);
       return {
         act: 'zoom_out',
-        stepLabel: '3/3 · City network view',
+        stepLabel: '3/3 · Reaching need zone',
         phase: 'in_transit',
-        phaseLabel: 'Zooming out to city redistribution network',
+        phaseLabel: 'Heading toward East Ridge need zone',
         remainingKmLabel: `${remKm.toFixed(1)} km left`,
         camWeight,
         vanPos: { x: vanSample.x, y: vanSample.y },
@@ -1082,7 +1082,7 @@ export class HeroMapEngine {
     const remKm = Math.max(0, corridor.totalKm * (1 - roadProg));
     return {
       act: 'arrived_2d',
-      stepLabel: '3/3 · City network view',
+      stepLabel: isArrived ? '3/3 · Delivered to need zone' : '3/3 · Reaching need zone',
       phase: isArrived ? 'arrived' : 'in_transit',
       phaseLabel: isArrived
         ? 'Delivered to East Ridge Community Kitchen'
