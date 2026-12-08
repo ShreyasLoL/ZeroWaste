@@ -5,6 +5,7 @@ import heroCityMap1280Webp from '@/assets/hero-city-map-1280.webp';
 import heroCityMapFallbackJpg from '@/assets/hero-city-map.jpg';
 import {
   type DispatchStateSnapshot,
+  type HeroCameraFrame,
   HeroMapEngine,
   MAP_CORRIDORS,
   MAP_NODES,
@@ -16,6 +17,7 @@ export interface HeroMapRedistributionProps {
   paused?: boolean;
   anchorMode?: MapAnchorMode;
   selectedRouteIndex?: number | null;
+  replayNonce?: number;
   onDispatchChange?: (snapshot: DispatchStateSnapshot) => void;
   onSelectRoute?: (index: number) => void;
   className?: string;
@@ -25,11 +27,14 @@ export function HeroMapRedistribution({
   paused = false,
   anchorMode = 'right',
   selectedRouteIndex = null,
+  replayNonce = 0,
   onDispatchChange,
   onSelectRoute,
   className,
 }: HeroMapRedistributionProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const pinsLayerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<HeroMapEngine | null>(null);
 
@@ -52,6 +57,18 @@ export function HeroMapRedistribution({
     },
     [onDispatchChange],
   );
+
+  const handleCameraChange = useCallback((frame: HeroCameraFrame) => {
+    const stage = stageRef.current;
+    if (stage) {
+      stage.style.transform = frame.isIdentity ? '' : frame.cssTransform;
+    }
+    const pinsLayer = pinsLayerRef.current;
+    if (pinsLayer) {
+      pinsLayer.style.opacity = String(frame.pinsOpacity);
+      pinsLayer.style.pointerEvents = frame.pinsOpacity > 0.6 ? '' : 'none';
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -94,7 +111,9 @@ export function HeroMapRedistribution({
     try {
       engine = new HeroMapEngine(canvas, {
         anchorMode,
+        reducedMotion: prefersReducedMotion,
         onDispatchChange: handleDispatchUpdate,
+        onCameraChange: handleCameraChange,
       });
     } catch {
       return;
@@ -119,11 +138,15 @@ export function HeroMapRedistribution({
       engine?.destroy();
       engineRef.current = null;
     };
-  }, [handleDispatchUpdate]);
+  }, [handleDispatchUpdate, handleCameraChange]);
 
   useEffect(() => {
     engineRef.current?.setAnchorMode(anchorMode);
   }, [anchorMode]);
+
+  useEffect(() => {
+    engineRef.current?.setReducedMotion(prefersReducedMotion);
+  }, [prefersReducedMotion]);
 
   useEffect(() => {
     engineRef.current?.setPaused(paused || prefersReducedMotion || !isVisible || isTabHidden);
@@ -134,6 +157,12 @@ export function HeroMapRedistribution({
       engineRef.current?.selectRoute(selectedRouteIndex);
     }
   }, [selectedRouteIndex]);
+
+  useEffect(() => {
+    if (typeof replayNonce === 'number' && replayNonce > 0) {
+      engineRef.current?.replayIntroStory();
+    }
+  }, [replayNonce]);
 
   const activeCorridor = activeSnapshot?.corridor ?? MAP_CORRIDORS[0]!;
   const activePhase = activeSnapshot?.phase ?? 'in_transit';
@@ -151,52 +180,81 @@ export function HeroMapRedistribution({
   return (
     <div
       ref={containerRef}
+      style={{
+        perspective: '1100px',
+        perspectiveOrigin: anchorMode === 'right' ? '72% 46%' : '50% 50%',
+      }}
       className={clsx('relative overflow-hidden select-none bg-[#F0EBE3]', className)}
     >
-      {/* Uploaded Parchment Street & Topographic Map (responsive WebP + progressive JPEG fallback) */}
-      <picture className="pointer-events-none absolute inset-0 block h-full w-full">
-        <source
-          type="image/webp"
-          srcSet={`${heroCityMap1280Webp} 1280w, ${heroCityMap2400Webp} 2400w`}
-          sizes="100vw"
-        />
-        <img
-          src={heroCityMapFallbackJpg}
-          width={2400}
-          height={1355}
-          fetchPriority="high"
-          decoding="async"
-          alt=""
+      {/* Synchronized GPU-composited 3D/2D stage wrapping both map & Canvas geometry */}
+      <div
+        ref={stageRef}
+        className="pointer-events-none absolute inset-0 origin-top-left will-change-transform"
+      >
+        {/* Uploaded Parchment Street & Topographic Map (responsive WebP + progressive JPEG fallback) */}
+        <picture className="pointer-events-none absolute inset-0 block h-full w-full">
+          <source
+            type="image/webp"
+            srcSet={`${heroCityMap1280Webp} 1280w, ${heroCityMap2400Webp} 2400w`}
+            sizes="100vw"
+          />
+          <img
+            src={heroCityMapFallbackJpg}
+            width={2400}
+            height={1355}
+            fetchPriority="high"
+            decoding="async"
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className={clsx(
+              'h-full w-full object-cover contrast-[1.03]',
+              anchorMode === 'right' ? 'object-right' : 'object-center',
+            )}
+          />
+        </picture>
+
+        {/* Road-aligned Canvas 2D architectural maquette + redistribution animation layer */}
+        <canvas
+          ref={canvasRef}
           aria-hidden="true"
-          draggable={false}
-          className={clsx(
-            'h-full w-full object-cover contrast-[1.03]',
-            anchorMode === 'right' ? 'object-right' : 'object-center',
-          )}
+          className="pointer-events-none absolute inset-0 block h-full w-full"
         />
-      </picture>
-
-      {/* Road-aligned Canvas 2D redistribution animation layer */}
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 block h-full w-full"
-      />
-
-      {/* Subtle top-right cartographic legend on desktop */}
-      <div className="pointer-events-none hidden md:flex items-center gap-3 absolute top-4 right-5 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)]/80 bg-[var(--zw-surface)]/88 px-3 py-1.5 text-[11px] text-[var(--zw-ink-muted)]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#702D3D] border border-[#FAF7F2]" aria-hidden="true" />
-          Surplus kitchen
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full border-2 border-[#702D3D] bg-[#FAF7F2]" aria-hidden="true" />
-          Need zone
-        </span>
       </div>
 
-      {/* Interactive Cartographic Node Pins (synced to exact map street projection) */}
-      <div className="pointer-events-none absolute inset-0">
+      {/* Soft top horizon parchment fade so the tilted 3D upper edge blends cleanly */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#F0EBE3]/85 to-transparent"
+      />
+
+      {/* Top-right live story indicator during 3D intro, switching to cartographic legend in 2D */}
+      <div className="pointer-events-none hidden md:flex items-center gap-3 absolute top-4 right-5 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)]/80 bg-[var(--zw-surface)]/90 px-3 py-1.5 text-[11px] text-[var(--zw-ink-muted)] shadow-[var(--zw-shadow-subtle)]">
+        {activeSnapshot?.isIntroStory && activeSnapshot.storyStepLabel ? (
+          <span className="inline-flex items-center gap-2 font-medium text-[var(--zw-ink)]">
+            <span className="h-2 w-2 rounded-full bg-[#702D3D]" aria-hidden="true" />
+            {activeSnapshot.storyStepLabel}
+          </span>
+        ) : (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#702D3D] border border-[#FAF7F2]" aria-hidden="true" />
+              Surplus kitchen
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full border-2 border-[#702D3D] bg-[#FAF7F2]" aria-hidden="true" />
+              Need zone
+            </span>
+          </>
+        )}
+      </div>
+
+      {/* Interactive Cartographic Node Pins (fade in smoothly as camera flattens to 2D) */}
+      <div
+        ref={pinsLayerRef}
+        style={{ opacity: prefersReducedMotion ? 1 : 0 }}
+        className="pointer-events-none absolute inset-0 transition-opacity duration-150"
+      >
         {MAP_NODES.map((node) => {
           const pt = projectHeroMapPoint(node.nx, node.ny, size.width, size.height, anchorMode);
           // Skip pins clipped off-edge on narrower aspect ratios
