@@ -61,13 +61,13 @@ export interface DispatchStateSnapshot {
  * Coordinates are normalized (0..1) relative to the map image dimensions.
  */
 export const ROAD_JUNCTIONS: Record<string, [number, number]> = {
-  // Approach junction 1 block SW of Central Bistro for the 3D van arrival sequence
-  bistro_approach: [0.548, 0.332],
+  // Approach junction 1 block SW of Central Bistro along the printed SW->NE boulevard
+  bistro_approach: [0.548, 0.334],
 
   // Route 1: Central Bistro -> East Arterial -> East Ridge Zone
-  bistro_corner: [0.579, 0.296],
-  bistro_ne_1: [0.610, 0.260],
-  bistro_ne_2: [0.654, 0.210],
+  bistro_corner: [0.580, 0.295],
+  bistro_ne_1: [0.610, 0.259],
+  bistro_ne_2: [0.656, 0.205],
   bistro_e_join: [0.692, 0.210],
   arterial_n_1: [0.692, 0.232],
   arterial_n_2: [0.705, 0.275],
@@ -481,43 +481,124 @@ function phaseFromProgress(progress: number): { phase: DispatchPhase; label: str
 }
 
 const CYCLE_DURATION_SECONDS = 10.5;
-const INTRO_DURATION_SECONDS = 12.2;
+const INTRO_DURATION_SECONDS = 8.4;
+const PERSPECTIVE_PX = 1100;
 
-interface BuildingSpec {
-  uCenter: number;
-  vCenter: number;
-  uSize: number;
-  vSize: number;
+interface RealMapBlockSpec {
+  normPoly: Array<[number, number]>;
   height: number;
   isHeroBistro?: boolean;
+  hasPenthouse?: boolean;
 }
 
 interface MaquetteBuilding {
-  corners: [Vec2, Vec2, Vec2, Vec2];
+  corners: Vec2[];
   height: number;
   isHeroBistro: boolean;
+  hasPenthouse: boolean;
 }
 
-const BISTRO_GRID_SPECS: BuildingSpec[] = [
-  // Central Bistro Kitchen on the NW corner of bistro_corner
-  { uCenter: -30, vCenter: -28, uSize: 34, vSize: 24, height: 26, isHeroBistro: true },
-  // Surrounding NW block buildings
-  { uCenter: -74, vCenter: -28, uSize: 38, vSize: 24, height: 17 },
-  { uCenter: -34, vCenter: -64, uSize: 30, vSize: 26, height: 21 },
-  { uCenter: -76, vCenter: -64, uSize: 36, vSize: 24, height: 15 },
-  // NE block across cross-street
-  { uCenter: 32, vCenter: -28, uSize: 36, vSize: 22, height: 19 },
-  { uCenter: 78, vCenter: -29, uSize: 38, vSize: 24, height: 23 },
-  { uCenter: 36, vCenter: -64, uSize: 32, vSize: 26, height: 14 },
-  { uCenter: 80, vCenter: -65, uSize: 34, vSize: 24, height: 18 },
-  // SW block south of approach road
-  { uCenter: -32, vCenter: 30, uSize: 34, vSize: 24, height: 16 },
-  { uCenter: -76, vCenter: 30, uSize: 36, vSize: 22, height: 20 },
-  { uCenter: -34, vCenter: 66, uSize: 32, vSize: 26, height: 13 },
-  // SE block across main street from Central Bistro
-  { uCenter: 32, vCenter: 30, uSize: 38, vSize: 24, height: 24 },
-  { uCenter: 80, vCenter: 31, uSize: 36, vSize: 24, height: 16 },
-  { uCenter: 36, vCenter: 66, uSize: 34, vSize: 24, height: 15 },
+/**
+ * Exact city block interiors extracted from hero-city-map-2400.webp (CW in screen coords),
+ * inset cleanly inside the printed road outlines so every 3D volume sits inside its curbline.
+ */
+const REAL_MAP_BLOCKS: RealMapBlockSpec[] = [
+  // 0: Central Bistro Kitchen (corner at bistro_corner 0.580, 0.295)
+  {
+    normPoly: [[0.5703, 0.2664], [0.5798, 0.2911], [0.5739, 0.2989], [0.5644, 0.2742]],
+    height: 24,
+    isHeroBistro: true,
+  },
+  // 1: Large block directly across the intersection (SE side)
+  {
+    normPoly: [[0.583, 0.302], [0.5929, 0.3299], [0.5779, 0.3468], [0.568, 0.3195]],
+    height: 22,
+    hasPenthouse: true,
+  },
+  // 2: Block immediately SW of Central Bistro along approach street
+  {
+    normPoly: [[0.5598, 0.2789], [0.5694, 0.3036], [0.5631, 0.3114], [0.554, 0.2867]],
+    height: 17,
+  },
+  // 3: Block diagonally NE across cross-street from Central Bistro
+  {
+    normPoly: [[0.6055, 0.2629], [0.5872, 0.285], [0.5832, 0.2765], [0.6019, 0.2538]],
+    height: 21,
+    hasPenthouse: true,
+  },
+  // 4: Block N-NE behind #3
+  {
+    normPoly: [[0.5964, 0.2496], [0.5806, 0.2684], [0.5762, 0.2594], [0.5868, 0.2457]],
+    height: 16,
+  },
+  // 5: Mid-approach block (NW side of boulevard)
+  {
+    normPoly: [[0.5424, 0.2993], [0.5497, 0.2916], [0.5589, 0.3169], [0.5515, 0.3247]],
+    height: 19,
+  },
+  // 6: Corner triangle N of Bistro
+  {
+    normPoly: [[0.5645, 0.2295], [0.5813, 0.2412], [0.5725, 0.2509]],
+    height: 14,
+  },
+  // 7: Landmark civic block SE along departure corridor
+  {
+    normPoly: [[0.6093, 0.2739], [0.6294, 0.3284], [0.6115, 0.3505], [0.5906, 0.2966]],
+    height: 28,
+    hasPenthouse: true,
+  },
+  // 8: NW rear residential block
+  {
+    normPoly: [[0.5511, 0.2395], [0.5577, 0.2317], [0.5672, 0.2571], [0.5606, 0.2642]],
+    height: 18,
+  },
+  // 9: Farther NW rear block
+  {
+    normPoly: [[0.5407, 0.2514], [0.5469, 0.2443], [0.5564, 0.2696], [0.5498, 0.2761]],
+    height: 15,
+  },
+  // 10: Long SE approach block
+  {
+    normPoly: [[0.5631, 0.3283], [0.5843, 0.3822], [0.5763, 0.392], [0.5561, 0.3368]],
+    height: 20,
+    hasPenthouse: true,
+  },
+  // 11: South lower terrace block
+  {
+    normPoly: [[0.5966, 0.3385], [0.6047, 0.3613], [0.59, 0.3788], [0.5816, 0.3567]],
+    height: 17,
+  },
+  // 12: North upper block
+  {
+    normPoly: [[0.5643, 0.224], [0.5833, 0.2012], [0.5925, 0.2266], [0.583, 0.2376]],
+    height: 23,
+    hasPenthouse: true,
+  },
+  // 13: Approach SW block
+  {
+    normPoly: [[0.5369, 0.3056], [0.5464, 0.3309], [0.5398, 0.3387], [0.531, 0.314]],
+    height: 15,
+  },
+  // 14: West flanking block
+  {
+    normPoly: [[0.5295, 0.2647], [0.5364, 0.2569], [0.546, 0.2815], [0.5386, 0.29]],
+    height: 14,
+  },
+  // 15: SE approach curb block
+  {
+    normPoly: [[0.5436, 0.3481], [0.5502, 0.341], [0.5593, 0.367], [0.5527, 0.3741]],
+    height: 16,
+  },
+  // 16: East departure flank block
+  {
+    normPoly: [[0.6155, 0.2643], [0.6203, 0.2584], [0.6445, 0.2733], [0.6265, 0.2941]],
+    height: 19,
+  },
+  // 17: South-West corner triangle
+  {
+    normPoly: [[0.5531, 0.3803], [0.5612, 0.3712], [0.5689, 0.3919]],
+    height: 13,
+  },
 ];
 
 function buildMaquetteBuildings(
@@ -525,41 +606,40 @@ function buildMaquetteBuildings(
   height: number,
   anchorMode: MapAnchorMode,
 ): MaquetteBuilding[] {
-  const originX = ROAD_JUNCTIONS.bistro_corner![0] * MAP_IMAGE_WIDTH;
-  const originY = ROAD_JUNCTIONS.bistro_corner![1] * MAP_IMAGE_HEIGHT;
-  // Downtown street unit vectors in 2400x1355 image space (SW->NE u, NW->SE v)
-  const ux = 0.836;
-  const uy = -0.548;
-  const vx = 0.548;
-  const vy = 0.836;
+  return REAL_MAP_BLOCKS.map((spec) => ({
+    corners: spec.normPoly.map(([nx, ny]) =>
+      projectHeroMapPoint(nx, ny, width, height, anchorMode),
+    ),
+    height: spec.height,
+    isHeroBistro: Boolean(spec.isHeroBistro),
+    hasPenthouse: Boolean(spec.hasPenthouse),
+  }));
+}
 
-  return BISTRO_GRID_SPECS.map((spec) => {
-    const hu = spec.uSize * 0.5;
-    const hv = spec.vSize * 0.5;
-    const localOffsets: Array<[number, number]> = [
-      [spec.uCenter - hu, spec.vCenter - hv],
-      [spec.uCenter + hu, spec.vCenter - hv],
-      [spec.uCenter + hu, spec.vCenter + hv],
-      [spec.uCenter - hu, spec.vCenter + hv],
-    ];
-    const corners = localOffsets.map(([du, dv]) => {
-      const px = originX + du * ux + dv * vx;
-      const py = originY + du * uy + dv * vy;
-      return projectHeroMapPoint(
-        px / MAP_IMAGE_WIDTH,
-        py / MAP_IMAGE_HEIGHT,
-        width,
-        height,
-        anchorMode,
-      );
-    }) as [Vec2, Vec2, Vec2, Vec2];
+interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
 
-    return {
-      corners,
-      height: spec.height,
-      isHeroBistro: Boolean(spec.isHeroBistro),
-    };
-  });
+interface Projected3D {
+  x: number;
+  y: number;
+  depth: number;
+  scaleFactor: number;
+}
+
+interface ActiveCameraParams {
+  camWeight: number;
+  zoom: number;
+  rotXRad: number;
+  rotZRad: number;
+  focusX: number;
+  focusY: number;
+  targetX: number;
+  targetY: number;
+  originX: number;
+  originY: number;
 }
 
 function clamp01(v: number): number {
@@ -575,9 +655,9 @@ function easeOutCubic(t: number): number {
   return 1 - u * u * u;
 }
 
-function easeInOutCubic(t: number): number {
+function easeInOutQuart(t: number): number {
   const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -595,6 +675,8 @@ interface IntroStateSample {
   vanPos: Vec2;
   vanHeadingRad: number;
   vanVisible: boolean;
+  vanBraking: boolean;
+  vanMoving: boolean;
   loadFlash: number;
   surplusRingActive: boolean;
   roadProgress: number;
@@ -766,6 +848,90 @@ export class HeroMapEngine {
     }
   }
 
+  private getCameraParams(intro: IntroStateSample | null): ActiveCameraParams {
+    const originX = this.anchorMode === 'right' ? this.width * 0.72 : this.width * 0.5;
+    const originY = this.anchorMode === 'right' ? this.height * 0.46 : this.height * 0.5;
+
+    if (!intro || intro.camWeight < 0.002) {
+      return {
+        camWeight: 0,
+        zoom: 1,
+        rotXRad: 0,
+        rotZRad: 0,
+        focusX: 0,
+        focusY: 0,
+        targetX: 0,
+        targetY: 0,
+        originX,
+        originY,
+      };
+    }
+
+    const w = intro.camWeight;
+    const maxZoom = this.anchorMode === 'right' ? 3.15 : 2.45;
+    const zoom = lerp(1, maxZoom, w);
+    const rotXDeg = 52 * w;
+    const rotZDeg = -18 * w;
+    const targetX = lerp(intro.focusPt.x, originX, w);
+    const targetY = lerp(intro.focusPt.y, originY, w);
+
+    return {
+      camWeight: w,
+      zoom,
+      rotXRad: (rotXDeg * Math.PI) / 180,
+      rotZRad: (rotZDeg * Math.PI) / 180,
+      focusX: intro.focusPt.x,
+      focusY: intro.focusPt.y,
+      targetX,
+      targetY,
+      originX,
+      originY,
+    };
+  }
+
+  /**
+   * Matches CSS `perspective: 1100px; perspective-origin: originX originY` and
+   * `translate3d(targetX, targetY, 0) rotateX(rotX) rotateZ(rotZ) scale(zoom) translate3d(-focusX, -focusY, 0)`
+   * so all Canvas 2D vectors & 3D buildings align pixel-for-pixel with the tilted map `<picture>`.
+   */
+  private project3D(wx: number, wy: number, wz: number, cam: ActiveCameraParams): Projected3D {
+    if (cam.camWeight < 0.002) {
+      return { x: wx, y: wy, depth: 0, scaleFactor: 1 };
+    }
+
+    const x1 = wx - cam.focusX;
+    const y1 = wy - cam.focusY;
+    const z1 = wz;
+
+    const x2 = x1 * cam.zoom;
+    const y2 = y1 * cam.zoom;
+    const z2 = z1 * cam.zoom;
+
+    const cosZ = Math.cos(cam.rotZRad);
+    const sinZ = Math.sin(cam.rotZRad);
+    const x3 = x2 * cosZ - y2 * sinZ;
+    const y3 = x2 * sinZ + y2 * cosZ;
+    const z3 = z2;
+
+    const cosX = Math.cos(cam.rotXRad);
+    const sinX = Math.sin(cam.rotXRad);
+    const x4 = x3;
+    const y4 = y3 * cosX - z3 * sinX;
+    const z4 = y3 * sinX + z3 * cosX;
+
+    const x5 = x4 + cam.targetX;
+    const y5 = y4 + cam.targetY;
+    const z5 = z4;
+
+    const denom = Math.max(0.18, 1 - z5 / PERSPECTIVE_PX);
+    return {
+      x: cam.originX + (x5 - cam.originX) / denom,
+      y: cam.originY + (y5 - cam.originY) / denom,
+      depth: z5,
+      scaleFactor: cam.zoom / denom,
+    };
+  }
+
   private getIntroSample(): IntroStateSample {
     const t = Math.max(0, Math.min(INTRO_DURATION_SECONDS, this.introTimer));
     const bistroPt = projectHeroMapPoint(
@@ -779,9 +945,10 @@ export class HeroMapEngine {
     const routeStartSample = sampleRoadAtFraction(activePath, 0).sample;
     const corridor = MAP_CORRIDORS[0]!;
 
-    if (t < 2.6) {
-      // Act I: Zoomed on restaurant surplus, van pulls up from 1 block SW
-      const approachFrac = t < 1.1 ? 0 : easeOutCubic((t - 1.1) / 1.5);
+    if (t < 1.8) {
+      // Act I: Close-up on Central Bistro; van glides up and brakes at the bay
+      const driveT = clamp01((t - 0.2) / 1.6);
+      const approachFrac = easeOutCubic(driveT);
       const vanSample = sampleRoadAtFraction(this.introApproachPath, approachFrac).sample;
       return {
         act: 'surplus_kitchen',
@@ -792,7 +959,9 @@ export class HeroMapEngine {
         camWeight: 1,
         vanPos: { x: vanSample.x, y: vanSample.y },
         vanHeadingRad: vanSample.headingRad,
-        vanVisible: t >= 0.85,
+        vanVisible: t >= 0.15,
+        vanBraking: t >= 1.25,
+        vanMoving: t >= 0.2 && t < 1.75,
         loadFlash: 0,
         surplusRingActive: true,
         roadProgress: 0,
@@ -801,20 +970,22 @@ export class HeroMapEngine {
       };
     }
 
-    if (t < 3.7) {
-      // Act II-A: ZeroWaste van loads surplus at Central Bistro corner
-      const pickupFrac = clamp01((t - 2.6) / 1.1);
+    if (t < 2.5) {
+      // Act II-A: Fast loading handoff of 3 surplus crates into ZeroWaste van
+      const pickupFrac = clamp01((t - 1.8) / 0.7);
       return {
         act: 'van_pickup',
         stepLabel: '2/3 · ZeroWaste pickup',
         phase: 'surplus_logged',
-        phaseLabel: 'ZeroWaste van collecting surplus batch',
+        phaseLabel: 'ZeroWaste van loading insulated crates',
         remainingKmLabel: `${corridor.totalKm.toFixed(1)} km route`,
         camWeight: 1,
         vanPos: bistroPt,
         vanHeadingRad: routeStartSample.headingRad,
         vanVisible: true,
-        loadFlash: smoothstep(0.25, 0.85, pickupFrac),
+        vanBraking: false,
+        vanMoving: false,
+        loadFlash: smoothstep(0.05, 0.92, pickupFrac),
         surplusRingActive: false,
         roadProgress: 0,
         focusPt: bistroPt,
@@ -822,38 +993,47 @@ export class HeroMapEngine {
       };
     }
 
-    if (t < 5.8) {
-      // Act II-B: Van departs along downtown street while 3D camera follows
-      const depFrac = clamp01((t - 3.7) / 2.1);
-      const easedDep = lerp(depFrac * depFrac, depFrac, 0.35);
-      const roadProg = easedDep * 0.24;
+    if (t < 3.7) {
+      // Act II-B: Van accelerates away along the street and exits the tight 3D shot
+      const depFrac = clamp01((t - 2.5) / 1.2);
+      const easedDep = depFrac * depFrac * (1.8 - 0.8 * depFrac);
+      const roadProg = easedDep * 0.28;
       const vanSample = sampleRoadAtFraction(activePath, roadProg).sample;
       const remKm = Math.max(0, corridor.totalKm * (1 - roadProg));
       return {
         act: 'van_departure',
         stepLabel: '2/3 · ZeroWaste pickup',
         phase: 'in_transit',
-        phaseLabel: 'ZeroWaste van heading to East Ridge Zone',
+        phaseLabel: 'ZeroWaste van departing for East Ridge Zone',
         remainingKmLabel: `${remKm.toFixed(1)} km left`,
         camWeight: 1,
         vanPos: { x: vanSample.x, y: vanSample.y },
         vanHeadingRad: vanSample.headingRad,
         vanVisible: true,
+        vanBraking: false,
+        vanMoving: true,
         loadFlash: 1,
         surplusRingActive: false,
         roadProgress: roadProg,
-        focusPt: { x: vanSample.x, y: vanSample.y },
+        // Subtle 16% follow drift so the van physically drives ahead toward edge of 3D shot
+        focusPt: {
+          x: lerp(bistroPt.x, vanSample.x, 0.16),
+          y: lerp(bistroPt.y, vanSample.y, 0.16),
+        },
         arrivalFrac: 0,
       };
     }
 
-    if (t < 9.6) {
-      // Act III: Camera pulls back & flattens 3D maquette -> 2D city network
-      const pullFrac = clamp01((t - 5.8) / 3.8);
-      const camWeight = 1 - easeInOutCubic(pullFrac);
-      const roadProg = 0.24 + easeInOutCubic(pullFrac) * 0.54;
+    if (t < 5.4) {
+      // Act III: Fast, fluid 1.7s camera pull-out from 3D maquette to full 2D network
+      const pullFrac = clamp01((t - 3.7) / 1.7);
+      const camWeight = 1 - easeInOutQuart(pullFrac);
+      const roadProg = 0.28 + easeOutCubic(pullFrac) * 0.44;
       const vanSample = sampleRoadAtFraction(activePath, roadProg).sample;
+      const departAnchor = sampleRoadAtFraction(activePath, 0.28).sample;
       const remKm = Math.max(0, corridor.totalKm * (1 - roadProg));
+      const focusStartX = lerp(bistroPt.x, departAnchor.x, 0.16);
+      const focusStartY = lerp(bistroPt.y, departAnchor.y, 0.16);
       return {
         act: 'zoom_out',
         stepLabel: '3/3 · City network view',
@@ -864,19 +1044,24 @@ export class HeroMapEngine {
         vanPos: { x: vanSample.x, y: vanSample.y },
         vanHeadingRad: vanSample.headingRad,
         vanVisible: true,
+        vanBraking: false,
+        vanMoving: true,
         loadFlash: 1,
         surplusRingActive: false,
         roadProgress: roadProg,
-        focusPt: { x: vanSample.x, y: vanSample.y },
+        focusPt: {
+          x: lerp(focusStartX, vanSample.x, smoothstep(0, 0.85, pullFrac)),
+          y: lerp(focusStartY, vanSample.y, smoothstep(0, 0.85, pullFrac)),
+        },
         arrivalFrac: 0,
       };
     }
 
-    // Act IV: Final approach & arrival in flat 2D network
-    const finalFrac = clamp01((t - 9.6) / 1.2);
-    const roadProg = t < 10.8 ? 0.78 + finalFrac * 0.22 : 1;
+    // Act IV: Final transit & Forest Green arrival in flat 2D city view
+    const finalFrac = clamp01((t - 5.4) / 1.6);
+    const roadProg = t < 7.0 ? 0.72 + finalFrac * 0.28 : 1;
     const arriveSample = sampleRoadAtFraction(activePath, roadProg).sample;
-    const isArrived = t >= 10.8;
+    const isArrived = t >= 7.0;
     const remKm = Math.max(0, corridor.totalKm * (1 - roadProg));
     return {
       act: 'arrived_2d',
@@ -890,11 +1075,13 @@ export class HeroMapEngine {
       vanPos: { x: arriveSample.x, y: arriveSample.y },
       vanHeadingRad: arriveSample.headingRad,
       vanVisible: false,
+      vanBraking: false,
+      vanMoving: !isArrived,
       loadFlash: 1,
       surplusRingActive: false,
       roadProgress: roadProg,
       focusPt: { x: arriveSample.x, y: arriveSample.y },
-      arrivalFrac: isArrived ? clamp01((t - 10.8) / 1.4) : 0,
+      arrivalFrac: isArrived ? clamp01((t - 7.0) / 1.4) : 0,
     };
   }
 
@@ -915,8 +1102,8 @@ export class HeroMapEngine {
     }
 
     const intro = this.getIntroSample();
-    const w = intro.camWeight;
-    if (w < 0.002) {
+    const cam = this.getCameraParams(intro);
+    if (cam.camWeight < 0.002) {
       if (!this.lastCameraIdentity) {
         this.lastCameraIdentity = true;
         this.onCameraChange({
@@ -930,22 +1117,14 @@ export class HeroMapEngine {
     }
 
     this.lastCameraIdentity = false;
-    const maxZoom = this.anchorMode === 'right' ? 2.75 : 2.25;
-    const zoom = lerp(1, maxZoom, w);
-    const rotX = 44 * w;
-    const rotZ = -16 * w;
-
-    const desiredScreenX = this.anchorMode === 'right' ? this.width * 0.72 : this.width * 0.5;
-    const desiredScreenY = this.anchorMode === 'right' ? this.height * 0.46 : this.height * 0.5;
-    const targetX = lerp(intro.focusPt.x, desiredScreenX, w);
-    const targetY = lerp(intro.focusPt.y, desiredScreenY, w);
-
-    const cssTransform = `translate3d(${targetX.toFixed(2)}px, ${targetY.toFixed(2)}px, 0) rotateX(${rotX.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${zoom.toFixed(4)}) translate3d(${(-intro.focusPt.x).toFixed(2)}px, ${(-intro.focusPt.y).toFixed(2)}px, 0)`;
+    const rotXDeg = (cam.rotXRad * 180) / Math.PI;
+    const rotZDeg = (cam.rotZRad * 180) / Math.PI;
+    const cssTransform = `translate3d(${cam.targetX.toFixed(2)}px, ${cam.targetY.toFixed(2)}px, 0) rotateX(${rotXDeg.toFixed(2)}deg) rotateZ(${rotZDeg.toFixed(2)}deg) scale(${cam.zoom.toFixed(4)}) translate3d(${(-cam.focusX).toFixed(2)}px, ${(-cam.focusY).toFixed(2)}px, 0)`;
 
     this.onCameraChange({
       cssTransform,
-      tiltFactor: w,
-      pinsOpacity: clamp01((0.35 - w) / 0.35),
+      tiltFactor: cam.camWeight,
+      pinsOpacity: clamp01((0.35 - cam.camWeight) / 0.35),
       isIdentity: false,
     });
   }
@@ -1074,47 +1253,84 @@ export class HeroMapEngine {
     this.rafId = requestAnimationFrame(this.loop);
   };
 
-  private drawExtrudedPolygon(
-    footprint: Vec2[],
-    upX: number,
-    upY: number,
-    fillRoof: string,
-    fillSideLight: string,
-    fillSideDark: string,
-    strokeColor: string,
-    shadowOffset: Vec2,
-    alpha: number,
+  private drawBuildingVolume(
+    corners: Vec2[],
+    zBottom: number,
+    zTop: number,
+    cam: ActiveCameraParams,
+    palette: {
+      roof: string;
+      wallLight: string;
+      wallMid: string;
+      wallDark: string;
+      stroke: string;
+      parapet?: string;
+    },
+    options: {
+      alpha: number;
+      isHeroBistro?: boolean;
+      hasPenthouse?: boolean;
+      showShadow?: boolean;
+      shadowShift?: Vec2;
+    },
   ): void {
     const ctx = this.ctx;
-    if (footprint.length < 3 || alpha <= 0.01) return;
+    if (corners.length < 3 || options.alpha <= 0.01) return;
+
+    const basePts = corners.map((c) => this.project3D(c.x, c.y, zBottom, cam));
+    const roofPts = corners.map((c) => this.project3D(c.x, c.y, zTop, cam));
 
     ctx.save();
-    ctx.globalAlpha *= alpha;
+    ctx.globalAlpha *= options.alpha;
 
-    // Ground cast shadow
-    ctx.beginPath();
-    footprint.forEach((p, i) => {
-      const sx = p.x + shadowOffset.x;
-      const sy = p.y + shadowOffset.y;
-      if (i === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
-    });
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(44, 36, 37, 0.12)';
-    ctx.fill();
+    // 1. Soft architectural ground cast shadow (projected on z=0)
+    if (options.showShadow && options.shadowShift) {
+      const shPts = corners.map((c) =>
+        this.project3D(c.x + options.shadowShift!.x, c.y + options.shadowShift!.y, 0, cam),
+      );
+      ctx.beginPath();
+      shPts.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(44, 36, 37, 0.13)';
+      ctx.fill();
+    }
 
-    // Extruded vertical wall quads
-    const roof = footprint.map((p) => ({ x: p.x + upX, y: p.y + upY }));
-    for (let i = 0; i < footprint.length; i++) {
-      const b0 = footprint[i]!;
-      const b1 = footprint[(i + 1) % footprint.length]!;
-      const r1 = roof[(i + 1) % footprint.length]!;
-      const r0 = roof[i]!;
+    // 2. Visible vertical walls with CW screen-space backface culling & sun shading
+    const sunX = -0.72;
+    const sunY = -0.69;
+    const heightSpan = zTop - zBottom;
 
-      // Shade walls facing downward/right slightly darker than walls facing NW
-      const edgeDx = b1.x - b0.x;
-      const edgeDy = b1.y - b0.y;
-      const isDarkFace = edgeDx + edgeDy > 0;
+    for (let i = 0; i < corners.length; i++) {
+      const nextIdx = (i + 1) % corners.length;
+      const b0 = basePts[i]!;
+      const b1 = basePts[nextIdx]!;
+      const r1 = roofPts[nextIdx]!;
+      const r0 = roofPts[i]!;
+
+      // Screen-space winding test: CW base footprint -> wallCross > 0 means camera-facing
+      const wallCross =
+        (b1.x - b0.x) * (r0.y - b0.y) - (b1.y - b0.y) * (r0.x - b0.x);
+      if (wallCross <= 0) continue;
+
+      const w0 = corners[i]!;
+      const w1 = corners[nextIdx]!;
+      const edx = w1.x - w0.x;
+      const edy = w1.y - w0.y;
+      const elen = Math.max(0.001, Math.hypot(edx, edy));
+      // Outward normal for CW world polygon is (edy, -edx)
+      const onx = edy / elen;
+      const ony = -edx / elen;
+      const sunDot = onx * sunX + ony * sunY;
+
+      const wallColor =
+        sunDot > 0.2
+          ? palette.wallLight
+          : sunDot > -0.25
+            ? palette.wallMid
+            : palette.wallDark;
 
       ctx.beginPath();
       ctx.moveTo(b0.x, b0.y);
@@ -1122,275 +1338,641 @@ export class HeroMapEngine {
       ctx.lineTo(r1.x, r1.y);
       ctx.lineTo(r0.x, r0.y);
       ctx.closePath();
-      ctx.fillStyle = isDarkFace ? fillSideDark : fillSideLight;
+      ctx.fillStyle = wallColor;
       ctx.fill();
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 0.65;
+      ctx.strokeStyle = palette.stroke;
+      ctx.lineWidth = 0.7;
       ctx.stroke();
+
+      // Subtle architectural facade articulation when extruded meaningfully
+      if (heightSpan > 6) {
+        // Horizontal floor cornice line at mid-height
+        const m0 = { x: lerp(b0.x, r0.x, 0.52), y: lerp(b0.y, r0.y, 0.52) };
+        const m1 = { x: lerp(b1.x, r1.x, 0.52), y: lerp(b1.y, r1.y, 0.52) };
+        ctx.beginPath();
+        ctx.moveTo(m0.x, m0.y);
+        ctx.lineTo(m1.x, m1.y);
+        ctx.strokeStyle = 'rgba(130, 114, 108, 0.35)';
+        ctx.lineWidth = 0.55;
+        ctx.stroke();
+
+        // Recessed window bays (3 bays across wall width)
+        const screenWallLen = Math.hypot(b1.x - b0.x, b1.y - b0.y);
+        const bayCount = screenWallLen > 42 ? 3 : screenWallLen > 24 ? 2 : 0;
+        for (let bIdx = 0; bIdx < bayCount; bIdx++) {
+          const u0 = 0.16 + (bIdx / bayCount) * 0.68;
+          const u1 = u0 + (0.68 / bayCount) * 0.58;
+
+          // Upper story window
+          this.drawWallWindowQuad(
+            b0, b1, r0, r1, u0, u1, 0.59, 0.80,
+            options.isHeroBistro ? 'rgba(244, 210, 148, 0.82)' : 'rgba(92, 78, 76, 0.24)',
+          );
+          // Ground floor facade (warm illuminated storefront for Central Bistro)
+          this.drawWallWindowQuad(
+            b0, b1, r0, r1, u0, u1, 0.14, 0.42,
+            options.isHeroBistro ? 'rgba(245, 200, 120, 0.94)' : 'rgba(92, 78, 76, 0.18)',
+          );
+        }
+      }
     }
 
-    // Roof cap
+    // 3. Roof slab
     ctx.beginPath();
-    roof.forEach((r, i) => {
-      if (i === 0) ctx.moveTo(r.x, r.y);
-      else ctx.lineTo(r.x, r.y);
+    roofPts.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
     });
     ctx.closePath();
-    ctx.fillStyle = fillRoof;
+    ctx.fillStyle = palette.roof;
     ctx.fill();
-    ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = 0.85;
+    ctx.strokeStyle = palette.stroke;
+    ctx.lineWidth = 0.9;
     ctx.stroke();
+
+    // Recessed roof parapet rim
+    const rCx = roofPts.reduce((s, p) => s + p.x, 0) / roofPts.length;
+    const rCy = roofPts.reduce((s, p) => s + p.y, 0) / roofPts.length;
+    ctx.beginPath();
+    roofPts.forEach((p, i) => {
+      const ix = lerp(rCx, p.x, 0.86);
+      const iy = lerp(rCy, p.y, 0.86);
+      if (i === 0) ctx.moveTo(ix, iy);
+      else ctx.lineTo(ix, iy);
+    });
+    ctx.closePath();
+    ctx.strokeStyle = palette.parapet ?? 'rgba(184, 171, 160, 0.55)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+
+    // Optional architectural penthouse setback on taller blocks
+    if (options.hasPenthouse && heightSpan > 8) {
+      const wCx = corners.reduce((s, c) => s + c.x, 0) / corners.length;
+      const wCy = corners.reduce((s, c) => s + c.y, 0) / corners.length;
+      const pentCorners = corners.map((c) => ({
+        x: lerp(wCx, c.x, 0.48),
+        y: lerp(wCy, c.y, 0.48),
+      }));
+      this.drawBuildingVolume(
+        pentCorners,
+        zTop,
+        zTop + heightSpan * 0.24,
+        cam,
+        {
+          roof: '#FAF7F2',
+          wallLight: '#EAE2D8',
+          wallMid: '#DAD0C4',
+          wallDark: '#C4B9AC',
+          stroke: 'rgba(160, 146, 138, 0.7)',
+        },
+        { alpha: 1, showShadow: false },
+      );
+    }
 
     ctx.restore();
   }
 
-  private drawMaquetteLayer(
-    camWeight: number,
+  private drawWallWindowQuad(
+    b0: Projected3D,
+    b1: Projected3D,
+    r0: Projected3D,
+    r1: Projected3D,
+    u0: number,
+    u1: number,
+    v0: number,
+    v1: number,
+    fill: string,
+  ): void {
+    const ctx = this.ctx;
+    const interp = (u: number, v: number): Vec2 => {
+      const bx = lerp(b0.x, b1.x, u);
+      const by = lerp(b0.y, b1.y, u);
+      const rx = lerp(r0.x, r1.x, u);
+      const ry = lerp(r0.y, r1.y, u);
+      return { x: lerp(bx, rx, v), y: lerp(by, ry, v) };
+    };
+    const q0 = interp(u0, v0);
+    const q1 = interp(u1, v0);
+    const q2 = interp(u1, v1);
+    const q3 = interp(u0, v1);
+    ctx.beginPath();
+    ctx.moveTo(q0.x, q0.y);
+    ctx.lineTo(q1.x, q1.y);
+    ctx.lineTo(q2.x, q2.y);
+    ctx.lineTo(q3.x, q3.y);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  private drawHeroBistroAccents(
+    bistro: MaquetteBuilding,
+    zTop: number,
+    cam: ActiveCameraParams,
+    alpha: number,
     surplusActive: boolean,
     loadFlash: number,
+    vanPos: Vec2,
   ): void {
-    const buildingAlpha = smoothstep(0.05, 0.55, camWeight);
-    if (buildingAlpha <= 0.01) return;
-
     const ctx = this.ctx;
-    const baseScale = Math.max(this.width / MAP_IMAGE_WIDTH, this.height / MAP_IMAGE_HEIGHT);
-    const rotZRad = ((-16 * camWeight) * Math.PI) / 180;
-    const sinZ = Math.sin(rotZRad);
-    const cosZ = Math.cos(rotZRad);
+    if (alpha <= 0.01) return;
 
-    // Painter-sort back-to-front in rotated camera coordinates
-    const sorted = [...this.maquetteBuildings].sort((a, b) => {
-      const ca = a.corners.reduce(
-        (acc, c) => ({ x: acc.x + c.x * 0.25, y: acc.y + c.y * 0.25 }),
-        { x: 0, y: 0 },
-      );
-      const cb = b.corners.reduce(
-        (acc, c) => ({ x: acc.x + c.x * 0.25, y: acc.y + c.y * 0.25 }),
-        { x: 0, y: 0 },
-      );
-      const depthA = ca.x * sinZ + ca.y * cosZ;
-      const depthB = cb.x * sinZ + cb.y * cosZ;
-      return depthA - depthB;
+    const wCx = bistro.corners.reduce((s, c) => s + c.x, 0) / bistro.corners.length;
+    const wCy = bistro.corners.reduce((s, c) => s + c.y, 0) / bistro.corners.length;
+
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+
+    // 1. Rose Wash architectural skylight & Oxblood terrace trim on Bistro roof
+    const skylightPts = bistro.corners.map((c) =>
+      this.project3D(lerp(wCx, c.x, 0.52), lerp(wCy, c.y, 0.52), zTop + 0.5, cam),
+    );
+    ctx.beginPath();
+    skylightPts.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
     });
+    ctx.closePath();
+    ctx.fillStyle = '#E8D9DC';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(112, 45, 61, 0.8)';
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
 
-    for (const b of sorted) {
-      const extrudePx = b.height * baseScale * 1.38 * camWeight;
-      const upX = -sinZ * extrudePx;
-      const upY = -cosZ * extrudePx;
-      const shadowOffset = {
-        x: extrudePx * 0.34,
-        y: extrudePx * 0.24,
+    // 2. Crisp 3D Oxblood storefront awning along the street-facing SE edge (c1 -> c2)
+    const c1 = bistro.corners[1]!;
+    const c2 = bistro.corners[2]!;
+    const awDx = c2.x - c1.x;
+    const awDy = c2.y - c1.y;
+    const awLen = Math.max(0.001, Math.hypot(awDx, awDy));
+    const awNx = (awDy / awLen) * 5.2;
+    const awNy = (-awDx / awLen) * 5.2;
+    const awPts = [
+      this.project3D(c1.x, c1.y, zTop * 0.42, cam),
+      this.project3D(c2.x, c2.y, zTop * 0.42, cam),
+      this.project3D(c2.x + awNx, c2.y + awNy, zTop * 0.28, cam),
+      this.project3D(c1.x + awNx, c1.y + awNy, zTop * 0.28, cam),
+    ];
+    ctx.beginPath();
+    awPts.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = '#702D3D';
+    ctx.fill();
+    ctx.strokeStyle = '#FAF7F2';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+
+    // 3. 3 stacked 3D surplus meal crates beside Bistro corner gliding into the van in Act II-A
+    const bistroCurb = {
+      x: lerp(c1.x, vanPos.x, 0.42),
+      y: lerp(c1.y, vanPos.y, 0.42),
+    };
+    const crateVisible = loadFlash < 0.96;
+    if (crateVisible) {
+      const crateSize = Math.max(1.4, zTop * 0.14);
+      const liftArcZ = loadFlash > 0 ? Math.sin(loadFlash * Math.PI) * zTop * 0.48 : 0;
+      const crateOrigin = {
+        x: lerp(bistroCurb.x, vanPos.x, loadFlash),
+        y: lerp(bistroCurb.y, vanPos.y, loadFlash),
       };
+      const crateAlpha = alpha * (loadFlash > 0.75 ? 1 - (loadFlash - 0.75) / 0.25 : 1);
 
-      if (b.isHeroBistro) {
-        this.drawExtrudedPolygon(
-          b.corners,
-          upX,
-          upY,
-          '#FAF7F2',
-          '#E3D9D0',
-          '#D3C6BC',
-          '#702D3D',
-          shadowOffset,
-          buildingAlpha,
-        );
-
-        // Central Bistro skylight & Oxblood kitchen roof accent
-        const cx = b.corners.reduce((s, c) => s + c.x, 0) * 0.25 + upX;
-        const cy = b.corners.reduce((s, c) => s + c.y, 0) * 0.25 + upY;
-        const inset = b.corners.map((c) => ({
-          x: lerp(cx, c.x + upX, 0.56),
-          y: lerp(cy, c.y + upY, 0.56),
-        }));
-
-        ctx.save();
-        ctx.globalAlpha *= buildingAlpha;
-        ctx.beginPath();
-        inset.forEach((p, idx) => {
-          if (idx === 0) ctx.moveTo(p.x, p.y);
-          else ctx.lineTo(p.x, p.y);
-        });
-        ctx.closePath();
-        ctx.fillStyle = '#E8D9DC';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(112, 45, 61, 0.72)';
-        ctx.lineWidth = 0.85;
-        ctx.stroke();
-
-        // Warm Oxblood awning badge along the street-facing SE edge (edge 2 -> 3)
-        const c2 = b.corners[2]!;
-        const c3 = b.corners[3]!;
-        const awScale = 0.34 * camWeight * baseScale;
-        ctx.beginPath();
-        ctx.moveTo(c3.x + upX * 0.45, c3.y + upY * 0.45);
-        ctx.lineTo(c2.x + upX * 0.45, c2.y + upY * 0.45);
-        ctx.lineTo(c2.x + awScale * 5.2, c2.y + awScale * 7.8);
-        ctx.lineTo(c3.x + awScale * 5.2, c3.y + awScale * 7.8);
-        ctx.closePath();
-        ctx.fillStyle = '#702D3D';
-        ctx.fill();
-
-        // Surplus batch beacon pulsing above Central Bistro during Act I
-        if (surplusActive) {
-          const pulse = (this.elapsed * 0.9) % 1;
-          ctx.beginPath();
-          ctx.arc(cx, cy, 4 + pulse * 14, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(112, 45, 61, ${(1 - pulse) * 0.85})`;
-          ctx.lineWidth = 1.35;
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = '#702D3D';
-          ctx.fill();
-        }
-
-        // Loading transfer ring during Act II-A
-        if (loadFlash > 0 && loadFlash < 0.99) {
-          const bistroGround = projectHeroMapPoint(
-            ROAD_JUNCTIONS.bistro_corner![0],
-            ROAD_JUNCTIONS.bistro_corner![1],
-            this.width,
-            this.height,
-            this.anchorMode,
-          );
-          const packetX = lerp(cx, bistroGround.x, loadFlash);
-          const packetY = lerp(cy, bistroGround.y, loadFlash);
-          ctx.beginPath();
-          ctx.moveTo(cx, cy);
-          ctx.lineTo(bistroGround.x, bistroGround.y);
-          ctx.strokeStyle = 'rgba(112, 45, 61, 0.55)';
-          ctx.lineWidth = 1.2;
-          ctx.setLineDash([3, 3]);
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          ctx.beginPath();
-          ctx.arc(packetX, packetY, 3.4, 0, Math.PI * 2);
-          ctx.fillStyle = '#702D3D';
-          ctx.fill();
-        }
-        ctx.restore();
-      } else {
-        this.drawExtrudedPolygon(
-          b.corners,
-          upX,
-          upY,
-          '#F6F1EA',
-          '#DFD7CC',
-          '#CFC5B9',
-          '#B8ABA0',
-          shadowOffset,
-          buildingAlpha * 0.94,
+      const offsets: Array<[number, number, number]> = [
+        [-crateSize * 0.65, -crateSize * 0.2, 0],
+        [crateSize * 0.65, crateSize * 0.2, 0],
+        [0, 0, crateSize * 1.15],
+      ];
+      for (const [ox, oy, oz] of offsets) {
+        const cx = crateOrigin.x + ox * (1 - loadFlash * 0.7);
+        const cy = crateOrigin.y + oy * (1 - loadFlash * 0.7);
+        const cz = oz * (1 - loadFlash * 0.5) + liftArcZ;
+        const cFoot: Vec2[] = [
+          { x: cx - crateSize * 0.48, y: cy - crateSize * 0.48 },
+          { x: cx + crateSize * 0.48, y: cy - crateSize * 0.48 },
+          { x: cx + crateSize * 0.48, y: cy + crateSize * 0.48 },
+          { x: cx - crateSize * 0.48, y: cy + crateSize * 0.48 },
+        ];
+        this.drawBuildingVolume(
+          cFoot,
+          cz,
+          cz + crateSize * 0.95,
+          cam,
+          {
+            roof: '#8D3A4D',
+            wallLight: '#702D3D',
+            wallMid: '#5D2331',
+            wallDark: '#4B1B27',
+            stroke: '#FAF7F2',
+          },
+          { alpha: crateAlpha },
         );
       }
+    }
+
+    // 4. Crisp Surplus Signal Pulse above Bistro roof during Act I
+    if (surplusActive) {
+      const roofAnchor = this.project3D(wCx, wCy, zTop + 1.5, cam);
+      const pulse = (this.elapsed * 1.15) % 1;
+      ctx.beginPath();
+      ctx.arc(roofAnchor.x, roofAnchor.y, 5 + pulse * 26, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(112, 45, 61, ${(1 - pulse) * 0.85})`;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(roofAnchor.x, roofAnchor.y, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#702D3D';
+      ctx.fill();
+      ctx.strokeStyle = '#FAF7F2';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  private sortBuildingsByDepth(
+    cam: ActiveCameraParams,
+    extrudeScale: number,
+  ): Array<{ building: MaquetteBuilding; depth: number; zTop: number }> {
+    const baseScale = Math.max(this.width / MAP_IMAGE_WIDTH, this.height / MAP_IMAGE_HEIGHT);
+    const items = this.maquetteBuildings.map((building) => {
+      const zTop = building.height * baseScale * 1.15 * extrudeScale;
+      const cx = building.corners.reduce((s, c) => s + c.x, 0) / building.corners.length;
+      const cy = building.corners.reduce((s, c) => s + c.y, 0) / building.corners.length;
+      const pCenter = this.project3D(cx, cy, 0, cam);
+      return { building, depth: pCenter.depth, zTop };
+    });
+    items.sort((a, b) => a.depth - b.depth);
+    return items;
+  }
+
+  private renderSortedBuilding(
+    item: { building: MaquetteBuilding; depth: number; zTop: number },
+    cam: ActiveCameraParams,
+    alpha: number,
+    intro: IntroStateSample,
+  ): void {
+    const { building, zTop } = item;
+    const shadowShift = { x: zTop * 0.36, y: zTop * 0.22 };
+
+    if (building.isHeroBistro) {
+      this.drawBuildingVolume(
+        building.corners,
+        0,
+        zTop,
+        cam,
+        {
+          roof: '#FAF7F2',
+          wallLight: '#F3ECE3',
+          wallMid: '#E3D8CD',
+          wallDark: '#CFC3B7',
+          stroke: '#702D3D',
+          parapet: 'rgba(112, 45, 61, 0.45)',
+        },
+        {
+          alpha,
+          isHeroBistro: true,
+          showShadow: true,
+          shadowShift,
+        },
+      );
+      this.drawHeroBistroAccents(
+        building,
+        zTop,
+        cam,
+        alpha,
+        intro.surplusRingActive,
+        intro.loadFlash,
+        intro.vanPos,
+      );
+    } else {
+      this.drawBuildingVolume(
+        building.corners,
+        0,
+        zTop,
+        cam,
+        {
+          roof: '#F7F2EB',
+          wallLight: '#EFE8DF',
+          wallMid: '#DFD6CA',
+          wallDark: '#C8BEB2',
+          stroke: '#B2A59A',
+        },
+        {
+          alpha: alpha * 0.96,
+          hasPenthouse: building.hasPenthouse,
+          showShadow: true,
+          shadowShift,
+        },
+      );
     }
   }
 
   private drawZeroWasteVan3D(
-    x: number,
-    y: number,
+    wx: number,
+    wy: number,
     headingRad: number,
-    camWeight: number,
+    cam: ActiveCameraParams,
     vanAlpha: number,
     loadFlash: number,
     isMoving: boolean,
+    isBraking: boolean,
   ): void {
     if (vanAlpha <= 0.01) return;
 
     const ctx = this.ctx;
     const baseScale = Math.max(this.width / MAP_IMAGE_WIDTH, this.height / MAP_IMAGE_HEIGHT);
-    const u = Math.max(0.55, baseScale * 1.15);
-    const L = 13.5 * u; // van length along heading
-    const W = 7.4 * u;  // van width perpendicular
-    const H = 9.5 * u * Math.max(0.15, camWeight);
+    const u = Math.max(0.55, baseScale * 1.05);
+    const L = 14.5 * u;
+    const W = 6.4 * u;
+    const extrudeScale = smoothstep(0.08, 0.8, cam.camWeight);
+    const Z = u * Math.max(0.18, extrudeScale);
 
     const cosH = Math.cos(headingRad);
     const sinH = Math.sin(headingRad);
-    const toWorld = (lx: number, ly: number): Vec2 => ({
-      x: x + lx * cosH - ly * sinH,
-      y: y + lx * sinH + ly * cosH,
+    const toWorld = (lx: number, ly: number, lz: number): Vec3 => ({
+      x: wx + lx * cosH - ly * sinH,
+      y: wy + lx * sinH + ly * cosH,
+      z: lz * Z,
     });
+    const projLocal = (lx: number, ly: number, lz: number): Projected3D => {
+      const p = toWorld(lx, ly, lz);
+      return this.project3D(p.x, p.y, p.z, cam);
+    };
 
-    const footprint: Vec2[] = [
-      toWorld(-L * 0.5, -W * 0.5),
-      toWorld(L * 0.5, -W * 0.5),
-      toWorld(L * 0.5, W * 0.5),
-      toWorld(-L * 0.5, W * 0.5),
-    ];
-
-    const rotZRad = ((-16 * camWeight) * Math.PI) / 180;
-    const upX = -Math.sin(rotZRad) * H;
-    const upY = -Math.cos(rotZRad) * H;
-
-    // Subtle warm headlight cone ahead when driving
-    if (isMoving) {
-      ctx.save();
-      ctx.globalAlpha *= vanAlpha * 0.35;
-      const frontMid = toWorld(L * 0.5, 0);
-      const beamL = toWorld(L * 1.9, -W * 0.95);
-      const beamR = toWorld(L * 1.9, W * 0.95);
-      const grad = ctx.createLinearGradient(frontMid.x, frontMid.y, (beamL.x + beamR.x) * 0.5, (beamL.y + beamR.y) * 0.5);
-      grad.addColorStop(0, 'rgba(250, 247, 242, 0.72)');
-      grad.addColorStop(1, 'rgba(250, 247, 242, 0)');
-      ctx.beginPath();
-      ctx.moveTo(frontMid.x, frontMid.y);
-      ctx.lineTo(beamL.x, beamL.y);
-      ctx.lineTo(beamR.x, beamR.y);
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-      ctx.restore();
-    }
-
-    this.drawExtrudedPolygon(
-      footprint,
-      upX,
-      upY,
-      '#FAF7F2',
-      '#E8E0D5',
-      '#D6CCC0',
-      '#702D3D',
-      { x: H * 0.32, y: H * 0.25 },
-      vanAlpha,
-    );
-
-    // Roof architectural details: Oxblood cargo band + dark windshield + loaded dot
     ctx.save();
     ctx.globalAlpha *= vanAlpha;
 
-    const stripeCorners: Vec2[] = [
-      toWorld(-L * 0.38, -W * 0.32),
-      toWorld(L * 0.14, -W * 0.32),
-      toWorld(L * 0.14, W * 0.32),
-      toWorld(-L * 0.38, W * 0.32),
-    ].map((p) => ({ x: p.x + upX, y: p.y + upY }));
+    // 1. Warm feathered headlight beam projected on street plane ahead when moving
+    if (isMoving) {
+      const f0 = projLocal(L * 0.50, 0, 0.2);
+      const bL = projLocal(L * 1.95, -W * 0.9, 0.1);
+      const bR = projLocal(L * 1.95, W * 0.9, 0.1);
+      const grad = ctx.createLinearGradient(
+        f0.x, f0.y,
+        (bL.x + bR.x) * 0.5, (bL.y + bR.y) * 0.5,
+      );
+      grad.addColorStop(0, 'rgba(255, 246, 224, 0.65)');
+      grad.addColorStop(1, 'rgba(255, 246, 224, 0)');
+      ctx.beginPath();
+      ctx.moveTo(f0.x, f0.y);
+      ctx.lineTo(bL.x, bL.y);
+      ctx.lineTo(bR.x, bR.y);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
 
+    // 2. Soft undercarriage ground shadow
+    const shCorners = [
+      projLocal(-L * 0.54, -W * 0.58, 0),
+      projLocal(L * 0.56, -W * 0.58, 0),
+      projLocal(L * 0.56, W * 0.58, 0),
+      projLocal(-L * 0.54, W * 0.58, 0),
+    ];
     ctx.beginPath();
-    stripeCorners.forEach((p, i) => {
+    shCorners.forEach((p, i) => {
       if (i === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
     });
     ctx.closePath();
-    ctx.fillStyle = loadFlash > 0.5 ? '#702D3D' : '#C4A4AA';
+    ctx.fillStyle = 'rgba(44, 36, 37, 0.28)';
     ctx.fill();
 
-    const cabCorners: Vec2[] = [
-      toWorld(L * 0.22, -W * 0.38),
-      toWorld(L * 0.42, -W * 0.34),
-      toWorld(L * 0.42, W * 0.34),
-      toWorld(L * 0.22, W * 0.38),
-    ].map((p) => ({ x: p.x + upX, y: p.y + upY }));
+    // Helper to draw any convex 3D CW base footprint up from z0 to z1
+    const drawPrism = (
+      lx0: number,
+      lx1: number,
+      wHalf: number,
+      z0: number,
+      z1: number,
+      pal: { roof: string; light: string; mid: string; dark: string; stroke: string },
+    ) => {
+      const footprint: Vec2[] = [
+        toWorld(lx0, -wHalf, 0),
+        toWorld(lx1, -wHalf, 0),
+        toWorld(lx1, wHalf, 0),
+        toWorld(lx0, wHalf, 0),
+      ];
+      this.drawBuildingVolume(
+        footprint,
+        z0 * Z,
+        z1 * Z,
+        cam,
+        {
+          roof: pal.roof,
+          wallLight: pal.light,
+          wallMid: pal.mid,
+          wallDark: pal.dark,
+          stroke: pal.stroke,
+        },
+        { alpha: 1, showShadow: false },
+      );
+    };
 
-    ctx.beginPath();
-    cabCorners.forEach((p, i) => {
-      if (i === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
+    // 3. Lower dark charcoal chassis skirt & bumpers
+    drawPrism(-L * 0.50, L * 0.50, W * 0.47, 0.6, 1.8, {
+      roof: '#3B3032',
+      light: '#493C3E',
+      mid: '#3B3032',
+      dark: '#2A2123',
+      stroke: '#261E20',
     });
-    ctx.closePath();
-    ctx.fillStyle = '#3E3133';
-    ctx.fill();
+
+    // 4. Wheels on both sides (drawn cleanly along lower axle positions)
+    const wheelOffsets: Array<[number, number]> = [
+      [-L * 0.30, W * 0.48],
+      [L * 0.31, W * 0.48],
+      [-L * 0.30, -W * 0.48],
+      [L * 0.31, -W * 0.48],
+    ];
+    const centerDepth = projLocal(0, 0, 1).depth;
+    for (const [wlx, wly] of wheelOffsets) {
+      const wp = projLocal(wlx, wly, 1.05);
+      // Draw only wheels not buried behind chassis center
+      if (wp.depth >= centerDepth - 2) {
+        const wr = Math.max(2.1, u * 1.45 * wp.scaleFactor * 0.52);
+        ctx.beginPath();
+        ctx.arc(wp.x, wp.y, wr, 0, Math.PI * 2);
+        ctx.fillStyle = '#241C1E';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(wp.x, wp.y, wr * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = '#D2C8BE';
+        ctx.fill();
+      }
+    }
+
+    // Painter-order Cargo Box vs Front Cab by centroid projected depth so both headings look crisp
+    const cargoCenter = projLocal(-L * 0.16, 0, 4.0);
+    const cabCenter = projLocal(L * 0.33, 0, 3.0);
+
+    const drawCargoBox = () => {
+      // Main insulated white-parchment cargo body
+      drawPrism(-L * 0.50, L * 0.17, W * 0.50, 1.7, 7.2, {
+        roof: '#FAF7F2',
+        light: '#F4EFE8',
+        mid: '#E7DFD5',
+        dark: '#D4C9BD',
+        stroke: '#702D3D',
+      });
+
+      // Signature Oxblood wrap-around livery band on side & rear walls (z: 2.9..4.6)
+      const bandBase = [
+        projLocal(-L * 0.503, -W * 0.505, 2.9),
+        projLocal(L * 0.17, -W * 0.505, 2.9),
+        projLocal(L * 0.17, W * 0.505, 2.9),
+        projLocal(-L * 0.503, W * 0.505, 2.9),
+      ];
+      const bandTop = [
+        projLocal(-L * 0.503, -W * 0.505, 4.6),
+        projLocal(L * 0.17, -W * 0.505, 4.6),
+        projLocal(L * 0.17, W * 0.505, 4.6),
+        projLocal(-L * 0.503, W * 0.505, 4.6),
+      ];
+      for (let i = 0; i < 4; i++) {
+        const n = (i + 1) % 4;
+        const b0 = bandBase[i]!;
+        const b1 = bandBase[n]!;
+        const r0 = bandTop[i]!;
+        const r1 = bandTop[n]!;
+        if ((b1.x - b0.x) * (r0.y - b0.y) - (b1.y - b0.y) * (r0.x - b0.x) > 0) {
+          ctx.beginPath();
+          ctx.moveTo(b0.x, b0.y);
+          ctx.lineTo(b1.x, b1.y);
+          ctx.lineTo(r1.x, r1.y);
+          ctx.lineTo(r0.x, r0.y);
+          ctx.closePath();
+          ctx.fillStyle = '#702D3D';
+          ctx.fill();
+        }
+      }
+
+      // Rear cargo double-door seam & crimson brake taillights (when rear faces camera)
+      const rearL = projLocal(-L * 0.505, -W * 0.45, 2.1);
+      const rearR = projLocal(-L * 0.505, W * 0.45, 2.1);
+      const rearTL = projLocal(-L * 0.505, -W * 0.45, 6.8);
+      if ((rearR.x - rearL.x) * (rearTL.y - rearL.y) - (rearR.y - rearL.y) * (rearTL.x - rearL.x) < 0) {
+        const seamB = projLocal(-L * 0.506, 0, 1.9);
+        const seamT = projLocal(-L * 0.506, 0, 6.9);
+        ctx.beginPath();
+        ctx.moveTo(seamB.x, seamB.y);
+        ctx.lineTo(seamT.x, seamT.y);
+        ctx.strokeStyle = 'rgba(44, 36, 37, 0.5)';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        // Tail/brake lamps
+        const lampColor = isBraking ? '#E1394D' : '#8C2534';
+        for (const ly of [-W * 0.36, W * 0.36]) {
+          const tl = projLocal(-L * 0.508, ly, 2.2);
+          ctx.beginPath();
+          ctx.arc(tl.x, tl.y, isBraking ? 2.4 : 1.7, 0, Math.PI * 2);
+          ctx.fillStyle = lampColor;
+          ctx.fill();
+        }
+      }
+
+      // Rooftop refrigeration unit housing + active chill indicator
+      drawPrism(-L * 0.14, L * 0.12, W * 0.30, 7.2, 8.35, {
+        roof: '#FAF7F2',
+        light: '#E9E1D7',
+        mid: '#D8CFC4',
+        dark: '#C4B9AD',
+        stroke: '#702D3D',
+      });
+      const chillPt = projLocal(-L * 0.01, 0, 8.45);
+      ctx.beginPath();
+      ctx.arc(chillPt.x, chillPt.y, Math.max(1.8, 2.2 * Z), 0, Math.PI * 2);
+      ctx.fillStyle = loadFlash > 0.45 ? '#702D3D' : '#C4A4AA';
+      ctx.fill();
+    };
+
+    const drawFrontCab = () => {
+      // Front engine hood lower section (lx: +0.16L..+0.50L, z: 1.7..3.9)
+      drawPrism(L * 0.16, L * 0.50, W * 0.46, 1.7, 3.85, {
+        roof: '#FAF7F2',
+        light: '#F3EDE6',
+        mid: '#E4DCD1',
+        dark: '#D1C6B9',
+        stroke: '#702D3D',
+      });
+
+      // Cab upper roof box (lx: +0.16L..+0.30L, z: 3.85..6.45)
+      drawPrism(L * 0.16, L * 0.30, W * 0.45, 3.85, 6.45, {
+        roof: '#FAF7F2',
+        light: '#F3EDE6',
+        mid: '#E4DCD1',
+        dark: '#D1C6B9',
+        stroke: '#702D3D',
+      });
+
+      // Sloped raked dark-glass windshield connecting hood edge to cab roof
+      const wsPts = [
+        projLocal(L * 0.44, -W * 0.40, 3.88),
+        projLocal(L * 0.44, W * 0.40, 3.88),
+        projLocal(L * 0.29, W * 0.38, 6.28),
+        projLocal(L * 0.29, -W * 0.38, 6.28),
+      ];
+      ctx.beginPath();
+      wsPts.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = '#2F2628';
+      ctx.fill();
+      ctx.strokeStyle = '#702D3D';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+
+      // Windshield specular glass sheen triangle
+      ctx.beginPath();
+      ctx.moveTo(wsPts[0]!.x, wsPts[0]!.y);
+      ctx.lineTo(lerp(wsPts[0]!.x, wsPts[1]!.x, 0.45), lerp(wsPts[0]!.y, wsPts[1]!.y, 0.45));
+      ctx.lineTo(wsPts[3]!.x, wsPts[3]!.y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(250, 247, 242, 0.24)';
+      ctx.fill();
+
+      // Side cab window (on camera-facing side)
+      const sideSign = projLocal(L * 0.24, W * 0.46, 5).depth >= projLocal(L * 0.24, -W * 0.46, 5).depth ? 1 : -1;
+      const swPts = [
+        projLocal(L * 0.18, sideSign * W * 0.462, 4.1),
+        projLocal(L * 0.36, sideSign * W * 0.462, 4.1),
+        projLocal(L * 0.28, sideSign * W * 0.458, 6.05),
+        projLocal(L * 0.18, sideSign * W * 0.458, 6.05),
+      ];
+      ctx.beginPath();
+      swPts.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = '#382D2F';
+      ctx.fill();
+
+      // Warm ivory front headlamps
+      for (const ly of [-W * 0.33, W * 0.33]) {
+        const hl = projLocal(L * 0.505, ly, 2.3);
+        ctx.beginPath();
+        ctx.arc(hl.x, hl.y, 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = isMoving ? '#FFF8E2' : '#EFE6D5';
+        ctx.fill();
+      }
+    };
+
+    if (cargoCenter.depth <= cabCenter.depth) {
+      drawCargoBox();
+      drawFrontCab();
+    } else {
+      drawFrontCab();
+      drawCargoBox();
+    }
 
     ctx.restore();
   }
@@ -1447,8 +2029,22 @@ export class HeroMapEngine {
 
     const isIntro = this.storyMode === 'intro_3d';
     const intro = isIntro ? this.getIntroSample() : null;
-    const camWeight = intro ? intro.camWeight : 0;
-    const networkAlpha = isIntro ? 1 - smoothstep(0.15, 0.72, camWeight) : 1;
+    const cam = this.getCameraParams(intro);
+    const camWeight = cam.camWeight;
+    const networkAlpha = isIntro ? 1 - smoothstep(0.12, 0.68, camWeight) : 1;
+
+    const mapPt = (wx: number, wy: number): Vec2 => {
+      if (camWeight < 0.002) return { x: wx, y: wy };
+      const p = this.project3D(wx, wy, 0, cam);
+      return { x: p.x, y: p.y };
+    };
+
+    const projectHeading = (wx: number, wy: number, headingRad: number): number => {
+      if (camWeight < 0.002) return headingRad;
+      const p0 = this.project3D(wx, wy, 0, cam);
+      const p1 = this.project3D(wx + Math.cos(headingRad) * 6, wy + Math.sin(headingRad) * 6, 0, cam);
+      return Math.atan2(p1.y - p0.y, p1.x - p0.x);
+    };
 
     const cycleFrac = isIntro
       ? intro!.roadProgress
@@ -1457,13 +2053,14 @@ export class HeroMapEngine {
     const activeCorridor = MAP_CORRIDORS[this.activeRouteIndex]!;
     const activePath = this.builtPaths[this.activeRouteIndex]!;
 
-    // 1. Soft Need Zone territorial halos (fade in during zoom-out)
+    // 1. Soft Need Zone territorial halos (fade in cleanly during pull-out)
     if (networkAlpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = networkAlpha;
       for (const node of MAP_NODES) {
         if (node.kind !== 'need_zone') continue;
-        const pt = projectHeroMapPoint(node.nx, node.ny, this.width, this.height, this.anchorMode);
+        const wPt = projectHeroMapPoint(node.nx, node.ny, this.width, this.height, this.anchorMode);
+        const pt = mapPt(wPt.x, wPt.y);
         const isTarget = node.id === activeCorridor.toId;
         const radius = isTarget ? 66 : 44;
         const grad = ctx.createRadialGradient(pt.x, pt.y, 4, pt.x, pt.y, radius);
@@ -1499,8 +2096,9 @@ export class HeroMapEngine {
 
         ctx.beginPath();
         path.samples.forEach((pt, i) => {
-          if (i === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
+          const sp = mapPt(pt.x, pt.y);
+          if (i === 0) ctx.moveTo(sp.x, sp.y);
+          else ctx.lineTo(sp.x, sp.y);
         });
         ctx.setLineDash([4, 5]);
         ctx.strokeStyle = 'rgba(196, 164, 170, 0.48)';
@@ -1510,7 +2108,9 @@ export class HeroMapEngine {
 
         const bgFrac = this.ambientFractions[idx] ?? 0.3;
         const bgSample = sampleRoadAtFraction(path, bgFrac).sample;
-        this.drawCourierMarker(bgSample.x, bgSample.y, bgSample.headingRad, 0.85, false);
+        const sPos = mapPt(bgSample.x, bgSample.y);
+        const sHeading = projectHeading(bgSample.x, bgSample.y, bgSample.headingRad);
+        this.drawCourierMarker(sPos.x, sPos.y, sHeading, 0.85, false);
       });
       ctx.restore();
     }
@@ -1523,9 +2123,9 @@ export class HeroMapEngine {
         const endIdx = Math.max(1, Math.floor(traceFrac * (activeSamples.length - 1)));
         ctx.beginPath();
         for (let i = 0; i <= endIdx; i++) {
-          const s = activeSamples[i]!;
-          if (i === 0) ctx.moveTo(s.x, s.y);
-          else ctx.lineTo(s.x, s.y);
+          const sp = mapPt(activeSamples[i]!.x, activeSamples[i]!.y);
+          if (i === 0) ctx.moveTo(sp.x, sp.y);
+          else ctx.lineTo(sp.x, sp.y);
         }
         ctx.setLineDash([6, 5]);
         ctx.strokeStyle = 'rgba(112, 45, 61, 0.72)';
@@ -1533,7 +2133,7 @@ export class HeroMapEngine {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        const src = activeSamples[0]!;
+        const src = mapPt(activeSamples[0]!.x, activeSamples[0]!.y);
         const pFrac = cycleFrac / 0.12;
         ctx.beginPath();
         ctx.arc(src.x, src.y, 10 + pFrac * 24, 0, Math.PI * 2);
@@ -1543,17 +2143,18 @@ export class HeroMapEngine {
       } else {
         const courierLookup = sampleRoadAtFraction(activePath, this.roadProgress);
         const splitIdx = courierLookup.index;
+        const courierScr = mapPt(courierLookup.sample.x, courierLookup.sample.y);
 
-        // Dashed upcoming route (fades in once van departs / during zoom-out)
+        // Dashed upcoming route (fades in during departure & zoom-out)
         const routeHintAlpha = isIntro ? smoothstep(0.02, 0.25, this.roadProgress) : 1;
         if (routeHintAlpha > 0.01 && splitIdx < activeSamples.length - 1) {
           ctx.save();
           ctx.globalAlpha = routeHintAlpha;
           ctx.beginPath();
-          ctx.moveTo(courierLookup.sample.x, courierLookup.sample.y);
+          ctx.moveTo(courierScr.x, courierScr.y);
           for (let i = splitIdx; i < activeSamples.length; i++) {
-            const s = activeSamples[i]!;
-            ctx.lineTo(s.x, s.y);
+            const sp = mapPt(activeSamples[i]!.x, activeSamples[i]!.y);
+            ctx.lineTo(sp.x, sp.y);
           }
           ctx.setLineDash([6, 5]);
           ctx.strokeStyle = 'rgba(112, 45, 61, 0.45)';
@@ -1562,8 +2163,9 @@ export class HeroMapEngine {
           ctx.setLineDash([]);
 
           for (const tp of activePath.turnPoints) {
+            const sp = mapPt(tp.x, tp.y);
             ctx.beginPath();
-            ctx.arc(tp.x, tp.y, 2.2, 0, Math.PI * 2);
+            ctx.arc(sp.x, sp.y, 2.2, 0, Math.PI * 2);
             ctx.fillStyle = 'rgba(112, 45, 61, 0.35)';
             ctx.fill();
           }
@@ -1573,12 +2175,13 @@ export class HeroMapEngine {
         // Solid traveled Oxblood path behind courier/van
         if (this.roadProgress > 0.005) {
           ctx.beginPath();
-          ctx.moveTo(activeSamples[0]!.x, activeSamples[0]!.y);
+          const startScr = mapPt(activeSamples[0]!.x, activeSamples[0]!.y);
+          ctx.moveTo(startScr.x, startScr.y);
           for (let i = 1; i <= splitIdx; i++) {
-            const s = activeSamples[i]!;
-            ctx.lineTo(s.x, s.y);
+            const sp = mapPt(activeSamples[i]!.x, activeSamples[i]!.y);
+            ctx.lineTo(sp.x, sp.y);
           }
-          ctx.lineTo(courierLookup.sample.x, courierLookup.sample.y);
+          ctx.lineTo(courierScr.x, courierScr.y);
           ctx.strokeStyle =
             phase === 'arrived'
               ? 'rgba(32, 86, 56, 0.82)'
@@ -1590,21 +2193,33 @@ export class HeroMapEngine {
         }
 
         if (phase === 'in_transit') {
-          for (let w = 1; w <= 4; w++) {
-            const wakeFrac = Math.max(0, this.roadProgress - w * 0.025);
-            if (wakeFrac <= 0) continue;
-            const wakePt = sampleRoadAtFraction(activePath, wakeFrac).sample;
-            ctx.beginPath();
-            ctx.arc(wakePt.x, wakePt.y, 2.6 - w * 0.4, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(196, 164, 170, ${0.75 - w * 0.15})`;
-            ctx.fill();
+          const wakeScaleAlpha = isIntro ? 1 - smoothstep(0.25, 0.72, camWeight) : 1;
+          if (wakeScaleAlpha > 0.05) {
+            ctx.save();
+            ctx.globalAlpha = wakeScaleAlpha;
+            for (let w = 1; w <= 4; w++) {
+              const wakeFrac = Math.max(0, this.roadProgress - w * 0.025);
+              if (wakeFrac <= 0) continue;
+              const wakePt = sampleRoadAtFraction(activePath, wakeFrac).sample;
+              const sp = mapPt(wakePt.x, wakePt.y);
+              ctx.beginPath();
+              ctx.arc(sp.x, sp.y, 2.6 - w * 0.4, 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(196, 164, 170, ${0.75 - w * 0.15})`;
+              ctx.fill();
+            }
+            ctx.restore();
           }
 
-          const nodeAlpha = isIntro ? 1 - smoothstep(0.18, 0.58, camWeight) : 1;
-          this.drawCourierMarker(
+          const nodeAlpha = isIntro ? 1 - smoothstep(0.16, 0.56, camWeight) : 1;
+          const courierHeading = projectHeading(
             courierLookup.sample.x,
             courierLookup.sample.y,
             courierLookup.sample.headingRad,
+          );
+          this.drawCourierMarker(
+            courierScr.x,
+            courierScr.y,
+            courierHeading,
             1,
             true,
             nodeAlpha,
@@ -1612,7 +2227,10 @@ export class HeroMapEngine {
         }
 
         if (phase === 'arrived') {
-          const dst = activeSamples[activeSamples.length - 1]!;
+          const dst = mapPt(
+            activeSamples[activeSamples.length - 1]!.x,
+            activeSamples[activeSamples.length - 1]!.y,
+          );
           const aFrac = isIntro
             ? intro!.arrivalFrac
             : Math.min(1, (cycleFrac - 0.86) / 0.14);
@@ -1631,21 +2249,55 @@ export class HeroMapEngine {
       }
     }
 
-    // 4. 3D Architectural Maquette Blocks & ZeroWaste Insulated Van (during intro camera zoom)
+    // 4. Depth-interleaved 3D Architectural Maquette & Detailed ZeroWaste Van
     if (isIntro && intro) {
-      this.drawMaquetteLayer(camWeight, intro.surplusRingActive, intro.loadFlash);
+      const buildingAlpha = smoothstep(0.06, 0.50, camWeight);
+      const extrudeScale = smoothstep(0.10, 0.85, camWeight);
+      const vanAlpha = intro.vanVisible ? smoothstep(0.18, 0.62, camWeight) : 0;
 
-      if (intro.vanVisible) {
-        const vanAlpha = smoothstep(0.16, 0.65, camWeight);
-        const isMoving = intro.act === 'surplus_kitchen' || intro.act === 'van_departure' || intro.act === 'zoom_out';
+      if (buildingAlpha > 0.01) {
+        const sortedBuildings = this.sortBuildingsByDepth(cam, extrudeScale);
+        const vanDepth = this.project3D(intro.vanPos.x, intro.vanPos.y, 0, cam).depth;
+
+        let vanDrawn = false;
+        for (const item of sortedBuildings) {
+          if (!vanDrawn && vanAlpha > 0.01 && item.depth > vanDepth) {
+            this.drawZeroWasteVan3D(
+              intro.vanPos.x,
+              intro.vanPos.y,
+              intro.vanHeadingRad,
+              cam,
+              vanAlpha,
+              intro.loadFlash,
+              intro.vanMoving,
+              intro.vanBraking,
+            );
+            vanDrawn = true;
+          }
+          this.renderSortedBuilding(item, cam, buildingAlpha, intro);
+        }
+        if (!vanDrawn && vanAlpha > 0.01) {
+          this.drawZeroWasteVan3D(
+            intro.vanPos.x,
+            intro.vanPos.y,
+            intro.vanHeadingRad,
+            cam,
+            vanAlpha,
+            intro.loadFlash,
+            intro.vanMoving,
+            intro.vanBraking,
+          );
+        }
+      } else if (vanAlpha > 0.01) {
         this.drawZeroWasteVan3D(
           intro.vanPos.x,
           intro.vanPos.y,
           intro.vanHeadingRad,
-          camWeight,
+          cam,
           vanAlpha,
           intro.loadFlash,
-          isMoving,
+          intro.vanMoving,
+          intro.vanBraking,
         );
       }
     }
