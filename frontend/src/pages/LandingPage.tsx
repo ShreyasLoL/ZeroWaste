@@ -4,17 +4,11 @@ import NumberFlow from '@number-flow/react';
 import {
   ArrowRight,
   Clock,
-  Pause,
-  Play,
   RotateCcw,
   ShieldCheck,
   Truck,
 } from 'lucide-react';
 import { HeroMapRedistribution } from '@/components/graphics/HeroMapRedistribution';
-import {
-  type DispatchStateSnapshot,
-  MAP_CORRIDORS,
-} from '@/components/graphics/heroMapEngine';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { Wordmark } from '@/components/layout/Wordmark';
 import { AllocationNetworkViz } from '@/components/visualization/AllocationNetworkViz';
@@ -85,14 +79,11 @@ function useIsDesktop(): boolean {
 export function LandingPage() {
   useLiveExpiryMonitor();
   const isDesktop = useIsDesktop();
-  const [heroPaused, setHeroPaused] = useState(false);
   const [selectedRouteIndex, setSelectedRouteIndex] = useState<number | null>(null);
   const [replayNonce, setReplayNonce] = useState(0);
-  const [dispatchSnap, setDispatchSnap] = useState<DispatchStateSnapshot | null>(null);
 
   const handleReplayStory = () => {
     setSelectedRouteIndex(null);
-    setHeroPaused(false);
     setReplayNonce((n) => n + 1);
   };
   const [selectedStorageId, setSelectedStorageId] = useState<(typeof STORAGE_WINDOWS)[number]['id']>('hot');
@@ -126,11 +117,9 @@ export function LandingPage() {
           {isDesktop && (
             <div className="absolute inset-0 z-0">
               <HeroMapRedistribution
-                paused={heroPaused}
                 anchorMode="right"
                 selectedRouteIndex={selectedRouteIndex}
                 replayNonce={replayNonce}
-                onDispatchChange={setDispatchSnap}
                 onSelectRoute={setSelectedRouteIndex}
                 className="h-full w-full"
               />
@@ -178,111 +167,39 @@ export function LandingPage() {
             {!isDesktop && (
               <div className="pointer-events-auto mt-8">
                 <HeroMapRedistribution
-                  paused={heroPaused}
                   anchorMode="center"
                   selectedRouteIndex={selectedRouteIndex}
                   replayNonce={replayNonce}
-                  onDispatchChange={setDispatchSnap}
                   onSelectRoute={setSelectedRouteIndex}
                   className="h-[320px] w-full rounded-[var(--zw-radius-card)] border border-[var(--zw-border)]"
                 />
+                <div className="mt-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleReplayStory}
+                    aria-label="Replay 3D to 2D dispatch story"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--zw-border)]/55 bg-[var(--zw-canvas)]/60 px-2.5 py-1 text-[11px] font-medium text-[var(--zw-ink-muted)]/80 backdrop-blur-[2px] transition-[color,background-color,border-color,opacity] duration-150 hover:border-[var(--zw-border)] hover:bg-[var(--zw-surface)]/85 hover:text-[var(--zw-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zw-oxblood)] cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3 opacity-75" aria-hidden="true" />
+                    Replay
+                  </button>
+                </div>
               </div>
             )}
-
-            {/* Live animated dispatch state & motion control */}
-            <div className="mt-4 md:mt-0 md:col-span-6 lg:col-span-7 flex md:min-h-[440px] items-end justify-end">
-              <div className="pointer-events-auto w-full md:w-auto rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)]/95 px-3.5 py-2.5 text-[12px] text-[var(--zw-ink-muted)] shadow-[var(--zw-shadow-subtle)] space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      aria-hidden="true"
-                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                        dispatchSnap?.phase === 'arrived'
-                          ? 'bg-[var(--zw-success-fg)]'
-                          : 'bg-[var(--zw-oxblood)]'
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <div className="font-semibold text-[var(--zw-ink)] truncate">
-                        {dispatchSnap
-                          ? `${dispatchSnap.donor.shortLabel} → ${dispatchSnap.needZone.shortLabel} · ${dispatchSnap.corridor.servingsLabel}`
-                          : 'Central Bistro → East Ridge Zone · 45 servings'}
-                      </div>
-                      <div className="text-[11px] tabular-nums text-[var(--zw-ink-muted)]">
-                        {dispatchSnap?.phaseLabel ?? 'Courier navigating streets'}
-                        {dispatchSnap?.remainingKmLabel ? ` · ${dispatchSnap.remainingKmLabel}` : ''}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="flex items-center gap-1" role="group" aria-label="Select simulated dispatch route">
-                      {MAP_CORRIDORS.map((c, idx) => {
-                        const active = (dispatchSnap?.routeIndex ?? 0) === idx;
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => setSelectedRouteIndex(idx)}
-                            aria-label={`Show route ${idx + 1}: ${c.itemLabel}`}
-                            aria-pressed={active}
-                            className={`h-5 w-5 rounded-full text-[10px] font-semibold tabular-nums transition-colors duration-150 cursor-pointer ${
-                              active
-                                ? 'bg-[var(--zw-oxblood)] text-[var(--zw-surface)]'
-                                : 'bg-[var(--zw-canvas)] text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)]'
-                            }`}
-                          >
-                            {idx + 1}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <span aria-hidden="true" className="text-[var(--zw-border-strong)]">|</span>
-                    <button
-                      type="button"
-                      onClick={handleReplayStory}
-                      aria-label="Replay 3D to 2D dispatch story"
-                      className="inline-flex items-center gap-1 font-medium text-[var(--zw-ink-muted)] hover:text-[var(--zw-oxblood)] cursor-pointer transition-colors duration-150"
-                    >
-                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                      Replay
-                    </button>
-                    <span aria-hidden="true" className="text-[var(--zw-border-strong)]">|</span>
-                    <button
-                      type="button"
-                      onClick={() => setHeroPaused((p) => !p)}
-                      aria-pressed={heroPaused}
-                      className="inline-flex items-center gap-1 font-medium text-[var(--zw-oxblood)] hover:underline cursor-pointer"
-                    >
-                      {heroPaused ? (
-                        <>
-                          <Play className="h-3 w-3" aria-hidden="true" />
-                          Resume
-                        </>
-                      ) : (
-                        <>
-                          <Pause className="h-3 w-3" aria-hidden="true" />
-                          Pause
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Live street route progress hairline */}
-                <div className="h-[2px] w-full overflow-hidden rounded-full bg-[var(--zw-surface-muted)]/80">
-                  <div
-                    style={{ width: `${Math.round((dispatchSnap?.progress ?? 0.22) * 100)}%` }}
-                    className={`h-full transition-[width] duration-150 ${
-                      dispatchSnap?.phase === 'arrived'
-                        ? 'bg-[var(--zw-success-fg)]'
-                        : 'bg-[var(--zw-oxblood)]'
-                    }`}
-                  />
-                </div>
-              </div>
-            </div>
           </div>
+
+          {/* Subtle bottom-right Replay control on desktop hero */}
+          {isDesktop && (
+            <button
+              type="button"
+              onClick={handleReplayStory}
+              aria-label="Replay 3D to 2D dispatch story"
+              className="absolute bottom-4 right-5 z-20 inline-flex items-center gap-1.5 rounded-full border border-[var(--zw-border)]/55 bg-[var(--zw-canvas)]/60 px-2.5 py-1 text-[11px] font-medium text-[var(--zw-ink-muted)]/80 backdrop-blur-[2px] transition-[color,background-color,border-color,opacity] duration-150 hover:border-[var(--zw-border)] hover:bg-[var(--zw-surface)]/85 hover:text-[var(--zw-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zw-oxblood)] cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3 opacity-75" aria-hidden="true" />
+              Replay
+            </button>
+          )}
         </section>
 
         {/* SECTION 2 — The coordination & perishability window */}
