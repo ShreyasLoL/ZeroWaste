@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import { evaluatePreliminaryScreening, SCREENING_SAFETY_DISCLAIMER } from '@/lib/screening';
+import {
+  canTransitionAllocation,
+  canTransitionDonation,
+  deriveDonationStatusFromAllocations,
+  validateAllocationRequest,
+} from '@/lib/lifecycle';
+import { computeRecommendationsForNgo } from '@/lib/matching';
+import { createSeedSnapshot } from '@/mocks/seedData';
+import { MockPlatformService } from '@/services/mockPlatformService';
+
+describe('ZeroWaste domain & lifecycle rules', () => {
+  it('marks fresh hot-held cooked meals as eligible_for_consideration with safety disclaimer', () => {
+    const now = Date.now();
+    const res = evaluatePreliminaryScreening(
+      {
+        category: 'cooked_meals',
+        storageCondition: 'hot_held_above_60c',
+        preparedAt: new Date(now - 45 * 60_000).toISOString(),
+        pickupWindowStart: new Date(now + 15 * 60_000).toISOString(),
+        pickupWindowEnd: new Date(now + 120 * 60_000).toISOString(),
+        expiresAt: new Date(now + 150 * 60_000).toISOString(),
+        totalServings: 60,
+        handlingNotes: 'Sealed in insulated stainless Cambro carriers.',
+        allergens: ['dairy'],
+      },
+      now,
+    );
+
+    expect(res.outcome).toBe('eligible_for_consideration');
+    expect(res.disclaimer).toBe(SCREENING_SAFETY_DISCLAIMER);
+  });
+
+  it('flags borderline hot-held cooked meals (3.1h) as requires_review', () => {
+    const now = Date.now();
+    const res = evaluatePreliminaryScreening(
+      {
+        category: 'cooked_meals',
+        storageCondition: 'hot_held_above_60c',
+        preparedAt: new Date(now - 3.1 * 3_600_000).toISOString(),
+        pickupWindowStart: new Date(now + 15 * 60_000).toISOString(),
+        pickupWindowEnd: new Date(now + 90 * 60_000).toISOString(),
+        expiresAt: new Date(now + 100 * 60_000).toISOString(),
+        totalServings: 40,
+        handlingNotes: 'Held in banquet cabinet; requires dock temperature check.',
+        allergens: [],
+      },
+      now,
+    );
+
+    expect(res.outcome).toBe('requires_review');
+  });
+
+  it('marks ambient-stored cooked meals as ineligible', () => {
+    const now = Date.now();
+    const res = evaluatePreliminaryScreening(
+      {
+        category: 'cooked_meals',
+        storageCondition: 'ambient_dry',
+        preparedAt: new Date(now - 30 * 60_000).toISOString(),
+        pickupWindowStart: new Date(now + 15 * 60_000).toISOString(),
+        pickupWindowEnd: new Date(now + 90 * 60_000).toISOString(),
+        expiresAt: new Date(now + 100 * 60_000).toISOString(),
+        totalServings: 40,
+        handlingNotes: 'Left on counter.',
+        allergens: [],
+      },
+      now,
+    );
+
+    expect(res.outcome).toBe('ineligible');
+  });
+
+  it('prevents over-allocation beyond remaining servings or NGO capacity', () => {
+    const snap = createSeedSnapshot();
+    const openDonation = snap.donations.find((d) => d.id === 'don-101')!;
+    const eastsideNgo = snap.organizations.find((o) => o.id === 'ngo-eastside')!; // 110 daily cap
+
+    const overDonation = validateAllocationRequest(
+      openDonation,
+      eastsideNgo,
+      openDonation.remainingServings + 10,
+      snap.allocations,
+    );
+    expect(overDonation.valid).toBe(false);
+
+    const zeroServings = validateAllocationRequest(
+      openDonation,
+      eastsideNgo,
+      0,
+      snap.allocations,
+    );
+    expect(zeroServings.valid).toBe(false);
+
+    const validPartial = validateAllocationRequest(
+      openDonation,
+      eastsideNgo,
+      40,
+      snap.allocations,
+    );
+    expect(validPartial.valid).toBe(true);
+  });
+
+  it('keeps multi-recipient donation out of collected state when remainingServings > 0', () => {
+    const snap = createSeedSnapshot();
+    const partialDon = { ...snap.donations.find((d) => d.id === 'don-102')!, remainingServings: 55 };
+    const collectedPartialAllocation = [
+      {
+        id: 'alc-test',
+        donationId: partialDon.id,
+        ngoId: 'ngo-harborview',
+        allocatedServings: 65,
+        status: 'collected' as const,
+        reservedAt: new Date().toISOString(),
+      },
+    ];
+    expect(deriveDonationStatusFromAllocations(partialDon, collectedPartialAllocation)).toBe('allocated');
+  });
+
+  it('enforces valid state machine transitions', () => {
+    expect(canTransitionDonation('available', 'allocated')).toBe(true);
+    expect(canTransitionDonation('available', 'distributed')).toBe(false);
+    expect(canTransitionAllocation('reserved', 'pickup_scheduled')).toBe(true);
+    expect(canTransitionAllocation('reserved', 'completed')).toBe(false);
+  });
+
+  it('produces deterministic 7-factor explainable recommendations', () => {
+    const snap = createSeedSnapshot();
+    const seva = snap.organizations.find((o) => o.id === 'ngo-seva')!;
+    const recs = computeRecommendationsForNgo(
+      seva,
+      snap.donations,
+      snap.organizations,
+      snap.allocations,
+    );
+    expect(recs.length).toBeGreaterThan(0);
+    expect(recs[0]!.factors).toHaveLength(7);
+    expect(recs[0]!.methodology).toBe('deterministic_weighted_heuristic_demo');
+  });
+
+  it('executes full end-to-end donation -> allocation -> pickup -> collection -> distribution -> completion lifecycle', async () => {
+    const now = Date.now();
+    const service = new MockPlatformService(createSeedSnapshot(now));
+
+    const { donation } = await service.createDonation({
+      donorId: 'donor-deccan',
+      title: 'Evening khichdi & vegetable curry',
+      category: 'cooked_meals',
+      quantityValue: 20,
+      quantityUnit: 'kg',
+      totalServings: 60,
+      preparedAt: new Date(now - 30 * 60_000).toISOString(),
+      pickupWindowStart: new Date(now + 10 * 60_000).toISOString(),
+      pickupWindowEnd: new Date(now + 120 * 60_000).toISOString(),
+      expiresAt: new Date(now + 150 * 60_000).toISOString(),
+      storageCondition: 'hot_held_above_60c',
+      allergens: [],
+      dietaryTags: ['vegetarian'],
+      locationLabel: '42 Millers Rd, Loading Bay B',
+      handlingNotes: 'Insulated steel cambro pans sealed.',
+    });
+
+    expect(donation.status).toBe('available');
+
+    const { allocation, donation: afterReserve } = await service.reserveAllocation({
+      donationId: donation.id,
+      ngoId: 'ngo-seva',
+      requestedServings: 60,
+    });
+    expect(afterReserve.remainingServings).toBe(0);
+    expect(afterReserve.status).toBe('allocated');
+
+    const { pickup, donation: afterSchedule } = await service.schedulePickup({
+      allocationId: allocation.id,
+      scheduledFor: new Date(now + 30 * 60_000).toISOString(),
+      vehicleType: 'insulated_van',
+      courierName: 'Ananya Menon',
+      insulatedContainersCount: 2,
+    });
+    expect(afterSchedule.status).toBe('pickup_scheduled');
+
+    const { donation: afterCollect } = await service.completeCollection(pickup.id, {
+      temperatureChecked: true,
+      packagingIntact: true,
+      allergensConfirmed: true,
+      verifierName: 'Ananya Menon',
+    });
+    expect(afterCollect.status).toBe('collected');
+
+    const { donation: afterDist } = await service.recordDistribution(
+      allocation.id,
+      60,
+      'Distributed at evening meal counter.',
+    );
+    expect(afterDist.status).toBe('distributed');
+
+    const { donation: afterComplete } = await service.completeAllocation(allocation.id);
+    expect(afterComplete.status).toBe('completed');
+  });
+});
