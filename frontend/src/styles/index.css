@@ -109,7 +109,7 @@
 
 .skip-link {
   position: fixed;
-  top: -100px;
+  top: 16px;
   left: 16px;
   z-index: 100;
   background-color: var(--zw-oxblood);
@@ -119,11 +119,70 @@
   font-weight: 600;
   font-size: 14px;
   text-decoration: none;
-  transition: top 160ms var(--ease-out);
+  transform: translateY(-160%);
+  transition: transform 160ms var(--ease-out);
 }
 
 .skip-link:focus {
-  top: 16px;
+  transform: translateY(0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .zw-pin-hover:hover {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes zw-hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--zw-rise, 10px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes zw-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes zw-pill-swap {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+.zw-hero-lead {
+  --zw-rise: 10px;
+  animation: zw-hero-rise 500ms var(--ease-out) 0ms both;
+}
+
+.zw-hero-support-1 {
+  --zw-rise: 8px;
+  animation: zw-hero-rise 460ms var(--ease-out) 75ms both;
+}
+
+.zw-hero-support-2 {
+  --zw-rise: 6px;
+  animation: zw-hero-rise 440ms var(--ease-out) 135ms both;
+}
+
+.zw-hero-deco {
+  animation: zw-fade-in 380ms var(--ease-out) 185ms both;
+}
+
+.zw-pill-swap {
+  animation: zw-pill-swap 180ms var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -132,5 +191,13 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .zw-hero-lead,
+  .zw-hero-support-1,
+  .zw-hero-support-2,
+  .zw-hero-deco,
+  .zw-pill-swap {
+    animation: zw-fade-in 180ms ease 0ms both !important;
   }
 }
