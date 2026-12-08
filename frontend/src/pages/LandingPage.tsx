@@ -1,0 +1,548 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import NumberFlow from '@number-flow/react';
+import {
+  ArrowRight,
+  Clock,
+  Pause,
+  Play,
+  ShieldCheck,
+  Truck,
+} from 'lucide-react';
+import { LivingRedistributionNetwork } from '@/components/graphics/LivingRedistributionNetwork';
+import { SiteHeader } from '@/components/layout/SiteHeader';
+import { Wordmark } from '@/components/layout/Wordmark';
+import { AllocationNetworkViz } from '@/components/visualization/AllocationNetworkViz';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Panel } from '@/components/ui/Panel';
+import { usePlatformStore } from '@/hooks/usePlatformStore';
+import {
+  EXCEPTIONAL_LIFECYCLE_STATES,
+  PRIMARY_LIFECYCLE_STAGES,
+} from '@/lib/lifecycle';
+
+const STORAGE_WINDOWS = [
+  {
+    id: 'hot',
+    label: 'Hot-held (≥ 60 °C)',
+    eligibleHours: 2.5,
+    reviewMaxHours: 4.0,
+    scaleMaxHours: 24,
+    note: 'Cooked institutional trays held in electric warmers or insulated Cambro carriers. Rapid dispatch prioritized.',
+  },
+  {
+    id: 'chilled',
+    label: 'Refrigerated (≤ 5 °C)',
+    eligibleHours: 18,
+    reviewMaxHours: 24,
+    scaleMaxHours: 28,
+    note: 'Blast-chilled prepared meals and dairy. Requires insulated totes or refrigerated van transport.',
+  },
+  {
+    id: 'ambient',
+    label: 'Ambient dry',
+    eligibleHours: 12,
+    reviewMaxHours: 36,
+    scaleMaxHours: 40,
+    note: 'Unstuffed bakery goods, produce, and sealed dry staples. Excluded for cooked meals or chilled dairy.',
+  },
+  {
+    id: 'frozen',
+    label: 'Frozen (≤ −18 °C)',
+    eligibleHours: 72,
+    reviewMaxHours: 120,
+    scaleMaxHours: 128,
+    note: 'Longer redistribution horizon when recipient NGOs confirm freezer receiving capacity.',
+  },
+] as const;
+
+export function LandingPage() {
+  const [heroPaused, setHeroPaused] = useState(false);
+  const [selectedStorageId, setSelectedStorageId] = useState<(typeof STORAGE_WINDOWS)[number]['id']>('hot');
+  const [selectedStageIdx, setSelectedStageIdx] = useState(3);
+  const [selectedExceptionIdx, setSelectedExceptionIdx] = useState<number | null>(null);
+
+  const getImpactSnapshot = usePlatformStore((s) => s.getImpactSnapshot);
+  const impact = getImpactSnapshot();
+
+  const activeStorage = STORAGE_WINDOWS.find((w) => w.id === selectedStorageId) ?? STORAGE_WINDOWS[0];
+  const activeStage = PRIMARY_LIFECYCLE_STAGES[selectedStageIdx] ?? PRIMARY_LIFECYCLE_STAGES[0]!;
+  const activeException =
+    selectedExceptionIdx !== null ? EXCEPTIONAL_LIFECYCLE_STATES[selectedExceptionIdx] : null;
+
+  return (
+    <div className="min-h-screen bg-[var(--zw-canvas)] text-[var(--zw-ink)]">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
+      <SiteHeader />
+
+      <main id="main-content">
+        {/* HERO — Integrated editorial typography + Living Redistribution Network */}
+        <section className="relative overflow-hidden border-b border-[var(--zw-border)]">
+          <LivingRedistributionNetwork
+            layoutVariant="hero"
+            paused={heroPaused}
+            className="absolute inset-0 h-full w-full"
+          />
+
+          {/* Protective parchment reading zone on left; reveals full network across right */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(240,235,227,0.96)_0%,rgba(240,235,227,0.90)_38%,rgba(240,235,227,0.34)_68%,rgba(240,235,227,0.06)_100%)] max-md:bg-[linear-gradient(180deg,rgba(240,235,227,0.97)_0%,rgba(240,235,227,0.92)_54%,rgba(240,235,227,0.45)_100%)]"
+          />
+
+          <div className="relative mx-auto grid min-h-[600px] lg:min-h-[680px] max-w-[1440px] grid-cols-1 lg:grid-cols-12 items-center px-4 py-14 sm:px-6 sm:py-20 lg:px-10">
+            <div className="lg:col-span-6 xl:col-span-5 space-y-6">
+              <h1 className="font-serif text-[clamp(42px,6.2vw,82px)] font-semibold leading-[1.04] tracking-[-0.028em] text-[var(--zw-ink)]">
+                Surplus has somewhere to go.
+              </h1>
+
+              <p className="max-w-[52ch] text-[17px] leading-[1.62] text-[var(--zw-ink-muted)]">
+                ZeroWaste connects institutional kitchens, hostels, and event caterers with nearby NGOs through time-sensitive pickup coordination, preliminary screening rules, and transparent allocation matching.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link to="/donor?new=1">
+                  <Button variant="primary" size="lg">
+                    Donate food
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </Link>
+                <Link to="/ngo">
+                  <Button variant="secondary" size="lg">
+                    Find available donations
+                  </Button>
+                </Link>
+              </div>
+
+              <div className="pt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--zw-border)]/80 text-[13px] text-[var(--zw-ink-muted)]">
+                <span>Multi-recipient allocations</span>
+                <span>Explicit allergen &amp; holding disclosures</span>
+                <span>Auditable pickup handoffs</span>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6 xl:col-span-7 flex min-h-[210px] lg:min-h-[420px] items-end justify-end">
+              <div className="flex items-center gap-2.5 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)]/92 px-3 py-1.5 text-[12px] text-[var(--zw-ink-muted)]">
+                <span>Illustrative redistribution network</span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => setHeroPaused((p) => !p)}
+                  aria-pressed={heroPaused}
+                  className="inline-flex items-center gap-1 font-medium text-[var(--zw-oxblood)] hover:underline cursor-pointer"
+                >
+                  {heroPaused ? (
+                    <>
+                      <Play className="h-3 w-3" aria-hidden="true" />
+                      Resume motion
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="h-3 w-3" aria-hidden="true" />
+                      Pause motion
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 2 — The coordination & perishability window */}
+        <section id="problem" className="border-b border-[var(--zw-border)] bg-[var(--zw-surface)]">
+          <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:px-10 lg:py-24">
+            <div className="lg:col-span-5 space-y-4">
+              <h2 className="font-serif text-[clamp(28px,3.2vw,40px)] font-semibold leading-[1.12] tracking-[-0.02em] text-[var(--zw-ink)]">
+                Edible surplus fails in the hours between preparation and dispatch.
+              </h2>
+              <p className="text-[16px] leading-[1.65] text-[var(--zw-ink-muted)]">
+                Institutional kitchens know what went unserved as soon as a meal period ends. Nearby shelters and community kitchens often lack visibility into quantity, storage temperature, allergens, and whether a courier can reach the dock before the holding window closes.
+              </p>
+              <p className="text-[16px] leading-[1.65] text-[var(--zw-ink-muted)]">
+                ZeroWaste turns ad-hoc phone trees into structured coordination: every listing records preparation age, storage mode, and collection deadlines up front.
+              </p>
+            </div>
+
+            <div className="lg:col-span-7">
+              <Panel surface="parchment" padding="lg" className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[14px] font-semibold text-[var(--zw-ink)]">
+                    Configured preliminary screening horizons (demo criteria)
+                  </span>
+                  <Badge tone="neutral" icon={<Clock className="h-3.5 w-3.5" />}>
+                    Rule-based thresholds
+                  </Badge>
+                </div>
+
+                <div className="flex flex-wrap gap-2" role="tablist" aria-label="Storage condition thresholds">
+                  {STORAGE_WINDOWS.map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selectedStorageId === w.id}
+                      onClick={() => setSelectedStorageId(w.id)}
+                      className={`rounded-[var(--zw-radius-control)] border px-3 py-1.5 text-[13px] font-medium transition-[background-color,border-color,color] duration-150 cursor-pointer ${
+                        selectedStorageId === w.id
+                          ? 'border-[var(--zw-oxblood)] bg-[var(--zw-oxblood)] text-[var(--zw-surface)]'
+                          : 'border-[var(--zw-border)] bg-[var(--zw-surface)] text-[var(--zw-ink)] hover:border-[var(--zw-ink-muted)]'
+                      }`}
+                    >
+                      {w.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Proportional timeline bar */}
+                <div className="space-y-2.5 pt-2">
+                  <div className="h-5 w-full overflow-hidden rounded-full border border-[var(--zw-border)] bg-[var(--zw-surface)] flex">
+                    <div
+                      style={{ width: `${(activeStorage.eligibleHours / activeStorage.scaleMaxHours) * 100}%` }}
+                      className="h-full bg-[var(--zw-oxblood)] transition-[width] duration-300 ease-[var(--ease-out)]"
+                      title={`Eligible consideration window: 0–${activeStorage.eligibleHours}h`}
+                    />
+                    <div
+                      style={{
+                        width: `${((activeStorage.reviewMaxHours - activeStorage.eligibleHours) / activeStorage.scaleMaxHours) * 100}%`,
+                      }}
+                      className="h-full bg-[var(--zw-dusty-rose)] transition-[width] duration-300 ease-[var(--ease-out)]"
+                      title={`Coordinator review zone: ${activeStorage.eligibleHours}–${activeStorage.reviewMaxHours}h`}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-[12px] tabular-nums text-[var(--zw-ink-muted)]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[var(--zw-oxblood)]" aria-hidden="true" />
+                      Eligible for consideration: 0–{activeStorage.eligibleHours}h
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[var(--zw-dusty-rose)]" aria-hidden="true" />
+                      Requires coordinator review: {activeStorage.eligibleHours}–{activeStorage.reviewMaxHours}h
+                    </span>
+                    <span>
+                      &gt; {activeStorage.reviewMaxHours}h: Ineligible
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-[14px] leading-[1.6] text-[var(--zw-ink-muted)]">
+                  {activeStorage.note}
+                </p>
+
+                <p className="border-t border-[var(--zw-border)] pt-3 text-[12px] text-[var(--zw-ink-muted)]">
+                  Preliminary software screening checks configured time and storage criteria only; it never substitutes for physical human food-safety inspection at handoff.
+                </p>
+              </Panel>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 3 — Interactive Donation Lifecycle */}
+        <section id="lifecycle" className="border-b border-[var(--zw-border)] bg-[var(--zw-canvas)]">
+          <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 lg:py-24 space-y-10">
+            <div className="max-w-2xl space-y-3">
+              <h2 className="font-serif text-[clamp(28px,3.2vw,40px)] font-semibold leading-[1.12] tracking-[-0.02em] text-[var(--zw-ink)]">
+                Every handoff follows an explicit state contract.
+              </h2>
+              <p className="text-[16px] text-[var(--zw-ink-muted)]">
+                Allocations live independently from donation records so one surplus batch can serve multiple NGOs without misreporting partial interest as collected food.
+              </p>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="lg:col-span-7 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {PRIMARY_LIFECYCLE_STAGES.map((stage, idx) => {
+                    const active = selectedExceptionIdx === null && selectedStageIdx === idx;
+                    return (
+                      <button
+                        key={stage.status}
+                        type="button"
+                        onClick={() => {
+                          setSelectedStageIdx(idx);
+                          setSelectedExceptionIdx(null);
+                        }}
+                        className={`text-left rounded-[var(--zw-radius-control)] border px-3.5 py-3 transition-[background-color,border-color] duration-150 cursor-pointer ${
+                          active
+                            ? 'border-[var(--zw-oxblood)] bg-[var(--zw-surface)]'
+                            : 'border-[var(--zw-border)] bg-[var(--zw-surface)]/55 hover:bg-[var(--zw-surface)]'
+                        }`}
+                      >
+                        <div className="font-mono text-[11px] tabular-nums text-[var(--zw-ink-muted)]">
+                          Stage {idx + 1}
+                        </div>
+                        <div className={`mt-0.5 text-[14px] font-semibold ${active ? 'text-[var(--zw-oxblood)]' : 'text-[var(--zw-ink)]'}`}>
+                          {stage.label}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-2">
+                  <div className="mb-2 text-[12px] font-semibold text-[var(--zw-ink-muted)]">
+                    Exceptional &amp; guarded states
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {EXCEPTIONAL_LIFECYCLE_STATES.map((exc, idx) => {
+                      const active = selectedExceptionIdx === idx;
+                      return (
+                        <button
+                          key={exc.status}
+                          type="button"
+                          onClick={() => setSelectedExceptionIdx(idx)}
+                          className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-[background-color,border-color] duration-150 cursor-pointer ${
+                            active
+                              ? 'border-[var(--zw-oxblood)] bg-[var(--zw-rose-wash)] text-[var(--zw-oxblood)]'
+                              : 'border-[var(--zw-border)] bg-[var(--zw-surface)] text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)]'
+                          }`}
+                        >
+                          {exc.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5">
+                <Panel surface="paper" padding="lg" className="h-full flex flex-col justify-between gap-5">
+                  {activeException ? (
+                    <div className="space-y-3">
+                      <Badge tone="review">Exceptional state</Badge>
+                      <h3 className="font-serif text-[26px] font-semibold text-[var(--zw-ink)]">
+                        {activeException.label}
+                      </h3>
+                      <p className="text-[15px] leading-[1.6] text-[var(--zw-ink-muted)]">
+                        {activeException.summary}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <Badge tone="oxblood">{activeStage.actor}</Badge>
+                      <h3 className="font-serif text-[26px] font-semibold text-[var(--zw-ink)]">
+                        {activeStage.label}
+                      </h3>
+                      <p className="text-[15px] leading-[1.6] text-[var(--zw-ink-muted)]">
+                        {activeStage.summary}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="border-t border-[var(--zw-border)] pt-4 flex items-center justify-between text-[13px]">
+                    <span className="text-[var(--zw-ink-muted)]">System authority</span>
+                    <span className="font-mono text-[12px] text-[var(--zw-ink)]">
+                      {activeException ? 'Supabase Postgres transition guard' : activeStage.backendOwner}
+                    </span>
+                  </div>
+                </Panel>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 4 — Role Workflows: Donor vs NGO */}
+        <section className="border-b border-[var(--zw-border)] bg-[var(--zw-surface)]">
+          <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 lg:py-24 space-y-10">
+            <div className="max-w-2xl">
+              <h2 className="font-serif text-[clamp(28px,3.2vw,40px)] font-semibold leading-[1.12] tracking-[-0.02em] text-[var(--zw-ink)]">
+                Built for clarity on both sides of the handoff.
+              </h2>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Panel surface="parchment" padding="lg" className="flex flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 text-[var(--zw-oxblood)]">
+                    <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                    <span className="text-[14px] font-semibold">Donor institutions</span>
+                  </div>
+                  <h3 className="font-serif text-[24px] font-semibold text-[var(--zw-ink)]">
+                    Structured intake with immediate preliminary screening.
+                  </h3>
+                  <p className="text-[15px] leading-[1.6] text-[var(--zw-ink-muted)]">
+                    Log batch weight, servings, preparation time, temperature controls, and allergens in under a minute. Flagged batches route to coordinator review before appearing on any NGO feed.
+                  </p>
+                  <ul className="space-y-2 pt-2 text-[14px] text-[var(--zw-ink)]">
+                    <li className="flex items-center justify-between border-b border-[var(--zw-border)]/70 pb-1.5">
+                      <span>Partial multi-NGO allocation tracking</span>
+                      <span className="font-mono text-[12px] text-[var(--zw-ink-muted)]">Atomic servings</span>
+                    </li>
+                    <li className="flex items-center justify-between border-b border-[var(--zw-border)]/70 pb-1.5">
+                      <span>Approaching-deadline alerts</span>
+                      <span className="font-mono text-[12px] text-[var(--zw-ink-muted)]">&lt; 2h window</span>
+                    </li>
+                    <li className="flex items-center justify-between">
+                      <span>Courier verification at collection dock</span>
+                      <span className="font-mono text-[12px] text-[var(--zw-ink-muted)]">3-point check</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div>
+                  <Link to="/donor">
+                    <Button variant="primary">
+                      Open donor portal
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </Link>
+                </div>
+              </Panel>
+
+              <Panel surface="limestone" padding="lg" className="flex flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 text-[var(--zw-oxblood)]">
+                    <Truck className="h-5 w-5" aria-hidden="true" />
+                    <span className="text-[14px] font-semibold">Recipient NGOs</span>
+                  </div>
+                  <h3 className="font-serif text-[24px] font-semibold text-[var(--zw-ink)]">
+                    Explainable recommendations instead of opaque AI scores.
+                  </h3>
+                  <p className="text-[15px] leading-[1.6] text-[var(--zw-ink-muted)]">
+                    Every recommended donation breaks down seven concrete factors—distance, remaining window, daily kitchen capacity, serving fit, category match, dietary fit, and pickup overlap.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 pt-2 text-[13px]">
+                    <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 py-2">
+                      <div className="text-[var(--zw-ink-muted)]">Distance &amp; transit</div>
+                      <div className="font-semibold tabular-nums text-[var(--zw-ink)]">22% weight</div>
+                    </div>
+                    <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 py-2">
+                      <div className="text-[var(--zw-ink-muted)]">Remaining window</div>
+                      <div className="font-semibold tabular-nums text-[var(--zw-ink)]">18% weight</div>
+                    </div>
+                    <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 py-2">
+                      <div className="text-[var(--zw-ink-muted)]">Collection capacity</div>
+                      <div className="font-semibold tabular-nums text-[var(--zw-ink)]">16% weight</div>
+                    </div>
+                    <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 py-2">
+                      <div className="text-[var(--zw-ink-muted)]">Dietary &amp; window fit</div>
+                      <div className="font-semibold tabular-nums text-[var(--zw-ink)]">18% combined</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <Link to="/ngo">
+                    <Button variant="secondary">
+                      Explore NGO feed
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </Link>
+                </div>
+              </Panel>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 5 — Live Intelligence Topology Preview */}
+        <section className="border-b border-[var(--zw-border)] bg-[var(--zw-canvas)]">
+          <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 lg:py-24 space-y-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-2xl space-y-2">
+                <h2 className="font-serif text-[clamp(28px,3.2vw,40px)] font-semibold leading-[1.12] tracking-[-0.02em] text-[var(--zw-ink)]">
+                  Allocation paths across the active demonstration session.
+                </h2>
+                <p className="text-[16px] text-[var(--zw-ink-muted)]">
+                  Solid lines trace active reservations; dashed paths show compatible candidate matches computed deterministically from open capacity and deadlines.
+                </p>
+              </div>
+              <Link to="/intelligence">
+                <Button variant="secondary">
+                  Open full intelligence view
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Link>
+            </div>
+
+            <AllocationNetworkViz compact />
+          </div>
+        </section>
+
+        {/* SECTION 6 — Transparent Session Totals (no fabricated real-world claims) */}
+        <section className="border-b border-[var(--zw-border)] bg-[var(--zw-surface)]">
+          <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 space-y-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="font-serif text-[28px] font-semibold text-[var(--zw-ink)]">
+                Demonstration session ledger
+              </h2>
+              <span className="text-[13px] text-[var(--zw-ink-muted)]">
+                Live totals from local browser demonstration state (updates as you test workflows)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] p-5">
+                <div className="text-[13px] text-[var(--zw-ink-muted)]">Servings offered</div>
+                <div className="mt-1 font-serif text-[36px] font-semibold tabular-nums text-[var(--zw-ink)]">
+                  <NumberFlow value={impact.totalServingsOffered} />
+                </div>
+              </div>
+              <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] p-5">
+                <div className="text-[13px] text-[var(--zw-ink-muted)]">Servings allocated</div>
+                <div className="mt-1 font-serif text-[36px] font-semibold tabular-nums text-[var(--zw-oxblood)]">
+                  <NumberFlow value={impact.totalServingsAllocated} />
+                </div>
+              </div>
+              <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] p-5">
+                <div className="text-[13px] text-[var(--zw-ink-muted)]">Servings distributed</div>
+                <div className="mt-1 font-serif text-[36px] font-semibold tabular-nums text-[var(--zw-ink)]">
+                  <NumberFlow value={impact.totalServingsDistributed} />
+                </div>
+              </div>
+              <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] p-5">
+                <div className="text-[13px] text-[var(--zw-ink-muted)]">Active allocation routes</div>
+                <div className="mt-1 font-serif text-[36px] font-semibold tabular-nums text-[var(--zw-ink)]">
+                  <NumberFlow value={impact.activeAllocationRoutes} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 7 — Closing Invitation */}
+        <section className="bg-[var(--zw-canvas)]">
+          <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 lg:py-20 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+            <div className="max-w-xl space-y-2">
+              <h2 className="font-serif text-[clamp(28px,3vw,38px)] font-semibold leading-tight text-[var(--zw-ink)]">
+                Walk through the full redistribution cycle.
+              </h2>
+              <p className="text-[16px] text-[var(--zw-ink-muted)]">
+                Create a surplus batch as a donor, inspect compatibility and reserve shares as an NGO, and verify collection through completion.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link to="/donor?new=1">
+                <Button variant="primary" size="lg">
+                  Create sample donation
+                </Button>
+              </Link>
+              <Link to="/ngo">
+                <Button variant="secondary" size="lg">
+                  Inspect NGO feed
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-[var(--zw-border)] bg-[var(--zw-surface)]">
+        <div className="mx-auto flex max-w-[1440px] flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4 py-8 sm:px-6 lg:px-10 text-[13px] text-[var(--zw-ink-muted)]">
+          <div className="flex items-center gap-4">
+            <Wordmark />
+            <span>Frontend product foundation · Simulated demonstration data</span>
+          </div>
+          <nav className="flex flex-wrap gap-5" aria-label="Footer navigation">
+            <Link to="/donor" className="hover:text-[var(--zw-ink)]">Donor portal</Link>
+            <Link to="/ngo" className="hover:text-[var(--zw-ink)]">NGO feed</Link>
+            <Link to="/intelligence" className="hover:text-[var(--zw-ink)]">Intelligence</Link>
+            <Link to="/network-lab" className="hover:text-[var(--zw-ink)]">Network lab</Link>
+          </nav>
+        </div>
+      </footer>
+    </div>
+  );
+}
