@@ -134,15 +134,15 @@ export function LandingPage() {
 
           <div className="pointer-events-none relative z-10 mx-auto grid md:min-h-[620px] lg:min-h-[680px] max-w-[1440px] grid-cols-1 md:grid-cols-12 items-center px-4 pt-12 pb-8 sm:px-6 md:py-16 lg:px-10">
             <div className="pointer-events-auto md:col-span-6 lg:col-span-5 space-y-6">
-              <h1 className="font-serif text-[clamp(42px,6.2vw,82px)] font-semibold leading-[1.04] tracking-[-0.028em] text-[var(--zw-ink)]">
+              <h1 className="zw-hero-lead font-serif text-[clamp(42px,6.2vw,82px)] font-semibold leading-[1.04] tracking-[-0.028em] text-[var(--zw-ink)]">
                 Surplus has somewhere to go.
               </h1>
 
-              <p className="max-w-[52ch] text-[17px] leading-[1.62] text-[var(--zw-ink-muted)]">
+              <p className="zw-hero-support-1 max-w-[52ch] text-[17px] leading-[1.62] text-[var(--zw-ink-muted)]">
                 ZeroWaste connects institutional kitchens, hostels, and event caterers with nearby NGOs through time-sensitive pickup coordination, preliminary screening rules, and transparent allocation matching.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className="zw-hero-support-2 flex flex-wrap items-center gap-3 pt-2">
                 <Link to="/donor?new=1">
                   <Button variant="primary" size="lg">
                     Donate food
@@ -156,7 +156,7 @@ export function LandingPage() {
                 </Link>
               </div>
 
-              <div className="pt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--zw-border)]/80 text-[13px] text-[var(--zw-ink-muted)]">
+              <div className="zw-hero-deco pt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--zw-border)]/80 text-[13px] text-[var(--zw-ink-muted)]">
                 <span>Multi-recipient allocations</span>
                 <span>Explicit allergen &amp; holding disclosures</span>
                 <span>Auditable pickup handoffs</span>
@@ -178,7 +178,7 @@ export function LandingPage() {
                     type="button"
                     onClick={handleReplayStory}
                     aria-label="Replay 3D to 2D dispatch story"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--zw-border)]/55 bg-[var(--zw-canvas)]/60 px-2.5 py-1 text-[11px] font-medium text-[var(--zw-ink-muted)]/80 backdrop-blur-[2px] transition-[color,background-color,border-color,opacity] duration-150 hover:border-[var(--zw-border)] hover:bg-[var(--zw-surface)]/85 hover:text-[var(--zw-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zw-oxblood)] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--zw-border)]/55 bg-[var(--zw-canvas)]/60 px-2.5 py-1 text-[11px] font-medium text-[var(--zw-ink-muted)]/80 backdrop-blur-[2px] transition-[color,background-color,border-color,opacity,transform] duration-150 ease-[var(--ease-out)] hover:border-[var(--zw-border)] hover:bg-[var(--zw-surface)]/85 hover:text-[var(--zw-ink)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zw-oxblood)] cursor-pointer"
                   >
                     <RotateCcw className="h-3 w-3 opacity-75" aria-hidden="true" />
                     Replay
@@ -194,7 +194,7 @@ export function LandingPage() {
               type="button"
               onClick={handleReplayStory}
               aria-label="Replay 3D to 2D dispatch story"
-              className="absolute bottom-4 right-5 z-20 inline-flex items-center gap-1.5 rounded-full border border-[var(--zw-border)]/55 bg-[var(--zw-canvas)]/60 px-2.5 py-1 text-[11px] font-medium text-[var(--zw-ink-muted)]/80 backdrop-blur-[2px] transition-[color,background-color,border-color,opacity] duration-150 hover:border-[var(--zw-border)] hover:bg-[var(--zw-surface)]/85 hover:text-[var(--zw-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zw-oxblood)] cursor-pointer"
+              className="absolute bottom-4 right-5 z-20 inline-flex items-center gap-1.5 rounded-full border border-[var(--zw-border)]/55 bg-[var(--zw-canvas)]/60 px-2.5 py-1 text-[11px] font-medium text-[var(--zw-ink-muted)]/80 backdrop-blur-[2px] transition-[color,background-color,border-color,opacity,transform] duration-150 ease-[var(--ease-out)] hover:border-[var(--zw-border)] hover:bg-[var(--zw-surface)]/85 hover:text-[var(--zw-ink)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zw-oxblood)] cursor-pointer"
             >
               <RotateCcw className="h-3 w-3 opacity-75" aria-hidden="true" />
               Replay
@@ -244,14 +244,14 @@ export function LandingPage() {
                       <div className="h-5 w-full overflow-hidden rounded-full border border-[var(--zw-border)] bg-[var(--zw-surface)] flex">
                         <div
                           style={{ width: `${(activeStorage.eligibleHours / activeStorage.scaleMaxHours) * 100}%` }}
-                          className="h-full bg-[var(--zw-oxblood)] transition-[width] duration-300 ease-[var(--ease-out)]"
+                          className="h-full bg-[var(--zw-oxblood)] transition-[width] duration-220 ease-[var(--ease-out)]"
                           title={`Eligible consideration window: 0–${activeStorage.eligibleHours}h`}
                         />
                         <div
                           style={{
                             width: `${((activeStorage.reviewMaxHours - activeStorage.eligibleHours) / activeStorage.scaleMaxHours) * 100}%`,
                           }}
-                          className="h-full bg-[var(--zw-dusty-rose)] transition-[width] duration-300 ease-[var(--ease-out)]"
+                          className="h-full bg-[var(--zw-dusty-rose)] transition-[width] duration-220 ease-[var(--ease-out)]"
                           title={`Coordinator review zone: ${activeStorage.eligibleHours}–${activeStorage.reviewMaxHours}h`}
                         />
                       </div>
@@ -310,7 +310,7 @@ export function LandingPage() {
                           setSelectedStageIdx(idx);
                           setSelectedExceptionIdx(null);
                         }}
-                        className={`text-left rounded-[var(--zw-radius-control)] border px-3.5 py-3 transition-[background-color,border-color] duration-150 cursor-pointer ${
+                        className={`text-left rounded-[var(--zw-radius-control)] border px-3.5 py-3 transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98] cursor-pointer ${
                           active
                             ? 'border-[var(--zw-oxblood)] bg-[var(--zw-surface)]'
                             : 'border-[var(--zw-border)] bg-[var(--zw-surface)]/55 hover:bg-[var(--zw-surface)]'
@@ -340,7 +340,7 @@ export function LandingPage() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setSelectedExceptionIdx(idx)}
-                          className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-[background-color,border-color] duration-150 cursor-pointer ${
+                          className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] cursor-pointer ${
                             active
                               ? 'border-[var(--zw-oxblood)] bg-[var(--zw-rose-wash)] text-[var(--zw-oxblood)]'
                               : 'border-[var(--zw-border)] bg-[var(--zw-surface)] text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)]'
