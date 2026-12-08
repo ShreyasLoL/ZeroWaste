@@ -186,7 +186,7 @@ export function HeroMapRedistribution({
       }}
       className={clsx('relative overflow-hidden select-none bg-[#F0EBE3]', className)}
     >
-      {/* Synchronized GPU-composited 3D/2D stage wrapping both map & Canvas geometry */}
+      {/* GPU-composited 3D/2D camera stage transforming ONLY the parchment street map */}
       <div
         ref={stageRef}
         className="pointer-events-none absolute inset-0 origin-top-left will-change-transform"
@@ -213,14 +213,14 @@ export function HeroMapRedistribution({
             )}
           />
         </picture>
-
-        {/* Road-aligned Canvas 2D architectural maquette + redistribution animation layer */}
-        <canvas
-          ref={canvasRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 block h-full w-full"
-        />
       </div>
+
+      {/* Native-DPR Canvas 2D layer projected directly in perspective so 3D volumes & van stay razor-sharp */}
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 block h-full w-full"
+      />
 
       {/* Soft top horizon parchment fade so the tilted 3D upper edge blends cleanly */}
       <div
