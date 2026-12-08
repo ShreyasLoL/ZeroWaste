@@ -117,7 +117,7 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
             <Popover.Root>
               <Popover.Trigger
                 aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] text-[var(--zw-ink)] transition-colors duration-150 hover:bg-[var(--zw-surface-muted)]/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--zw-oxblood)]"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] text-[var(--zw-ink)] transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] hover:bg-[var(--zw-surface-muted)]/60 active:scale-[0.96] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--zw-oxblood)]"
               >
                 <Bell className="h-4 w-4" aria-hidden="true" />
                 {unreadCount > 0 && (
@@ -131,7 +131,7 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
                   <Popover.Popup
                     className={clsx(
                       'w-[340px] max-w-[calc(100vw-24px)] rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)] p-4 shadow-[var(--zw-shadow-popover)]',
-                      'origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 ease-[var(--ease-out)]',
+                      'origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 ease-[var(--ease-out)] data-[ending-style]:duration-120',
                       'data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.96]',
                       'data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.96]',
                     )}

@@ -38,7 +38,7 @@ export function Tabs({
               'relative inline-flex min-h-[42px] items-center gap-2 px-3.5 py-2 text-[14px] font-medium cursor-pointer',
               'text-[var(--zw-ink-muted)] transition-[color] duration-150',
               'hover:text-[var(--zw-ink)]',
-              'data-[active]:text-[var(--zw-oxblood)] data-[active]:font-semibold',
+              'data-[active]:text-[var(--zw-oxblood)]',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zw-oxblood)] rounded-t-[var(--zw-radius-control)]',
             )}
           >
