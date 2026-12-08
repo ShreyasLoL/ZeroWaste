@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/EmptyState';
+import { usePlatformStore } from '@/hooks/usePlatformStore';
 import { LandingPage } from '@/pages/LandingPage';
 
 const DonorDashboardPage = lazy(() =>
@@ -55,6 +56,10 @@ function NotFoundPage() {
 }
 
 export function App() {
+  useEffect(() => {
+    void usePlatformStore.getState().initSupabase();
+  }, []);
+
   return (
     <BrowserRouter>
       <Toaster

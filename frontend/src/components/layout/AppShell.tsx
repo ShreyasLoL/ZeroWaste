@@ -2,12 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Popover } from '@base-ui/react/popover';
 import { clsx } from 'clsx';
-import { Bell, Building2, Check, Menu, RotateCcw, X } from 'lucide-react';
+import { Bell, Building2, Check, LogIn, LogOut, Menu, RotateCcw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
 import { formatDateTime } from '@/lib/format';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { AuthDialog } from './AuthDialog';
 import { Wordmark } from './Wordmark';
 
 interface AppShellProps {
@@ -25,6 +27,9 @@ const NAV_ITEMS = [
 export function AppShell({ workspaceRole = 'network', children }: AppShellProps) {
   const {
     organizations,
+    backendMode,
+    authProfile,
+    signOut,
     activeDonorId,
     activeNgoId,
     setActiveDonorId,
@@ -36,6 +41,7 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
 
   const donors = organizations.filter((o) => o.role === 'donor');
   const ngos = organizations.filter((o) => o.role === 'ngo');
@@ -185,16 +191,45 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
               </Popover.Portal>
             </Popover.Root>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmResetOpen(true)}
-              className="hidden sm:inline-flex"
-              title="Reset simulated demo data"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Reset demo</span>
-            </Button>
+            {backendMode === 'supabase' ? (
+              authProfile ? (
+                <div className="hidden sm:flex items-center gap-2">
+                  <Badge tone="success">Live · {authProfile.displayName}</Badge>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      await signOut();
+                      toast.info('Signed out (switched to local sandbox).');
+                    }}
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Sign out</span>
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setAuthOpen(true)}
+                  className="hidden sm:inline-flex"
+                >
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign in (Live DB)</span>
+                </Button>
+              )
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirmResetOpen(true)}
+                className="hidden sm:inline-flex"
+                title="Reset simulated demo data"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset demo</span>
+              </Button>
+            )}
 
             <button
               type="button"
@@ -244,6 +279,20 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
                 </select>
               </div>
             )}
+            {backendMode === 'supabase' && !authProfile && (
+              <Button
+                variant="primary"
+                size="sm"
+                className="w-full"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setAuthOpen(true);
+                }}
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                Sign in to save live to Supabase
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
@@ -287,6 +336,11 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
           </Button>
         </div>
       </Dialog>
+      <AuthDialog
+        open={authOpen}
+        onOpenChange={setAuthOpen}
+        defaultRole={workspaceRole === 'ngo' ? 'ngo' : 'donor'}
+      />
     </div>
   );
 }
