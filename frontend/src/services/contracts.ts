@@ -87,5 +87,6 @@ export interface PlatformServiceContract {
     donation: Donation;
     event: StatusEvent;
   }>;
+  sweepExpiredDonations(nowMs?: number): Promise<{ expiredIds: string[] }>;
   computeImpactSnapshot(snapshot: PlatformSnapshot): ImpactSnapshot;
 }

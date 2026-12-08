@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { clsx } from 'clsx';
 import { Pause, Play } from 'lucide-react';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
@@ -28,7 +28,28 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
   const { organizations, donations, allocations } = usePlatformStore();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
-  const [motionPaused, setMotionPaused] = useState(false);
+  const [motionPaused, setMotionPaused] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setMotionPaused(true);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const handleSvgKeyDown = (action: () => void) => (e: KeyboardEvent<SVGGElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      action();
+    }
+  };
 
   const donors = useMemo(
     () => organizations.filter((o) => o.role === 'donor'),
@@ -181,14 +202,23 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
                 selectedNodeId === edge.donorId ||
                 selectedNodeId === edge.ngoId;
 
+              const donorName = organizations.find((o) => o.id === edge.donorId)?.name ?? 'Donor';
+              const ngoName = organizations.find((o) => o.id === edge.ngoId)?.name ?? 'NGO';
+              const selectEdge = () => {
+                setSelectedEdgeId(edge.id);
+                setSelectedNodeId(null);
+              };
+
               return (
                 <g
                   key={edge.id}
-                  onClick={() => {
-                    setSelectedEdgeId(edge.id);
-                    setSelectedNodeId(null);
-                  }}
-                  className="cursor-pointer"
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selectedEdgeId === edge.id}
+                  aria-label={`${edge.kind === 'active' ? 'Active route' : 'Candidate route'}: ${donorName} to ${ngoName}, ${edge.servings} servings`}
+                  onClick={selectEdge}
+                  onKeyDown={handleSvgKeyDown(selectEdge)}
+                  className="cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--zw-oxblood)]"
                 >
                   <path d={d} fill="none" stroke="transparent" strokeWidth="14" />
                   <path
@@ -218,14 +248,21 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
                 .reduce((sum, d) => sum + d.remainingServings, 0);
               const selected = selectedNodeId === donor.id;
 
+              const selectDonor = () => {
+                setSelectedNodeId(donor.id);
+                setSelectedEdgeId(null);
+              };
+
               return (
                 <g
                   key={donor.id}
-                  onClick={() => {
-                    setSelectedNodeId(donor.id);
-                    setSelectedEdgeId(null);
-                  }}
-                  className="cursor-pointer"
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selected}
+                  aria-label={`Donor node ${donor.name}, ${openServings} open servings`}
+                  onClick={selectDonor}
+                  onKeyDown={handleSvgKeyDown(selectDonor)}
+                  className="cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--zw-oxblood)]"
                 >
                   <circle
                     cx={pos.x}
@@ -273,14 +310,21 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
               const cap = ngo.dailyCapacityServings ?? 100;
               const selected = selectedNodeId === ngo.id;
 
+              const selectNgo = () => {
+                setSelectedNodeId(ngo.id);
+                setSelectedEdgeId(null);
+              };
+
               return (
                 <g
                   key={ngo.id}
-                  onClick={() => {
-                    setSelectedNodeId(ngo.id);
-                    setSelectedEdgeId(null);
-                  }}
-                  className="cursor-pointer"
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selected}
+                  aria-label={`NGO node ${ngo.name}, ${Math.max(0, cap - used)} of ${cap} capacity open`}
+                  onClick={selectNgo}
+                  onKeyDown={handleSvgKeyDown(selectNgo)}
+                  className="cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--zw-oxblood)]"
                 >
                   <circle
                     cx={pos.x}

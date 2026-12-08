@@ -198,4 +198,120 @@ describe('ZeroWaste domain & lifecycle rules', () => {
     const { donation: afterComplete } = await service.completeAllocation(allocation.id);
     expect(afterComplete.status).toBe('completed');
   });
+
+  it('cancelling a donation also cancels scheduled pickups and notifies affected NGOs', async () => {
+    const now = Date.now();
+    const service = new MockPlatformService(createSeedSnapshot(now));
+
+    const { donation } = await service.createDonation({
+      donorId: 'donor-deccan',
+      title: 'Chapati & vegetable korma',
+      category: 'cooked_meals',
+      quantityValue: 18,
+      quantityUnit: 'kg',
+      totalServings: 50,
+      preparedAt: new Date(now - 30 * 60_000).toISOString(),
+      pickupWindowStart: new Date(now + 10 * 60_000).toISOString(),
+      pickupWindowEnd: new Date(now + 120 * 60_000).toISOString(),
+      expiresAt: new Date(now + 150 * 60_000).toISOString(),
+      storageCondition: 'hot_held_above_60c',
+      allergens: [],
+      dietaryTags: ['vegetarian'],
+      locationLabel: 'Loading Bay B',
+      handlingNotes: 'Packed in insulated Cambro food carriers.',
+    });
+
+    const { allocation } = await service.reserveAllocation({
+      donationId: donation.id,
+      ngoId: 'ngo-seva',
+      requestedServings: 30,
+    });
+
+    const { pickup } = await service.schedulePickup({
+      allocationId: allocation.id,
+      scheduledFor: new Date(now + 30 * 60_000).toISOString(),
+      vehicleType: 'insulated_van',
+      courierName: 'Ananya Menon',
+      insulatedContainersCount: 2,
+    });
+
+    await service.cancelDonation(donation.id, 'Consumed in campus service');
+    const state = service.getState();
+
+    expect(state.donations.find((d) => d.id === donation.id)?.status).toBe('cancelled');
+    expect(state.allocations.find((a) => a.id === allocation.id)?.status).toBe('cancelled');
+    expect(state.pickups.find((p) => p.id === pickup.id)?.status).toBe('cancelled');
+    expect(
+      state.notifications.some(
+        (n) => n.donationId === donation.id && n.recipientOrgId === 'ngo-seva',
+      ),
+    ).toBe(true);
+  });
+
+  it('validates pickup windows and handles unsuccessful pickup & expiry sweeps accurately', async () => {
+    const now = Date.now();
+    const service = new MockPlatformService(createSeedSnapshot(now));
+
+    const { donation } = await service.createDonation({
+      donorId: 'donor-deccan',
+      title: 'Vegetable pulao trays',
+      category: 'cooked_meals',
+      quantityValue: 12,
+      quantityUnit: 'kg',
+      totalServings: 40,
+      preparedAt: new Date(now - 20 * 60_000).toISOString(),
+      pickupWindowStart: new Date(now + 15 * 60_000).toISOString(),
+      pickupWindowEnd: new Date(now + 90 * 60_000).toISOString(),
+      expiresAt: new Date(now + 120 * 60_000).toISOString(),
+      storageCondition: 'hot_held_above_60c',
+      allergens: ['shellfish'],
+      dietaryTags: [],
+      locationLabel: 'Loading Bay B',
+      handlingNotes: 'Sealed hot pans; verify dock temperature.',
+    });
+
+    // Check avoided allergen match & bounded suggested allocation text
+    const seva = service.getState().organizations.find((o) => o.id === 'ngo-seva')!;
+    const recs = await service.getRecommendationsForNgo(seva.id);
+    const rec = recs.find((r) => r.donationId === donation.id)!;
+    expect(rec.avoidedAllergenMatches).toEqual(['shellfish']);
+
+    const { allocation } = await service.reserveAllocation({
+      donationId: donation.id,
+      ngoId: 'ngo-seva',
+      requestedServings: 40,
+    });
+
+    // Reject pickup outside window
+    await expect(
+      service.schedulePickup({
+        allocationId: allocation.id,
+        scheduledFor: new Date(now + 150 * 60_000).toISOString(),
+        vehicleType: 'insulated_van',
+        courierName: 'Ananya Menon',
+        insulatedContainersCount: 2,
+      }),
+    ).rejects.toThrow(/deadline|window/i);
+
+    const { pickup } = await service.schedulePickup({
+      allocationId: allocation.id,
+      scheduledFor: new Date(now + 30 * 60_000).toISOString(),
+      vehicleType: 'insulated_van',
+      courierName: 'Ananya Menon',
+      insulatedContainersCount: 2,
+    });
+
+    // Unsuccessful pickup while window is open restores remaining servings
+    const { donation: afterFail } = await service.markPickupUnsuccessful(
+      pickup.id,
+      'Courier delayed by traffic',
+    );
+    expect(afterFail.remainingServings).toBe(40);
+    expect(afterFail.status).toBe('available');
+
+    // Sweep past expiry transitions donation to expired
+    const { expiredIds } = await service.sweepExpiredDonations(now + 125 * 60_000);
+    expect(expiredIds).toContain(donation.id);
+    expect(service.getState().donations.find((d) => d.id === donation.id)?.status).toBe('expired');
+  });
 });

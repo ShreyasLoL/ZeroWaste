@@ -14,7 +14,7 @@ interface StorageWindowThreshold {
   reviewMaxHours: number;
 }
 
-const STORAGE_AGE_THRESHOLDS: Record<CreateDonationInput['storageCondition'], StorageWindowThreshold> = {
+export const STORAGE_AGE_THRESHOLDS: Record<CreateDonationInput['storageCondition'], StorageWindowThreshold> = {
   hot_held_above_60c: { eligibleMaxHours: 2.5, reviewMaxHours: 4.0 },
   refrigerated_below_5c: { eligibleMaxHours: 18, reviewMaxHours: 24 },
   ambient_dry: { eligibleMaxHours: 12, reviewMaxHours: 36 },

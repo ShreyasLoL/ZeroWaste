@@ -27,6 +27,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { CreateDonationDialog } from '@/features/donations/CreateDonationDialog';
 import { ScreeningPanel } from '@/features/donations/ScreeningPanel';
 import { CollectionVerificationDialog } from '@/features/pickups/CollectionVerificationDialog';
+import { useLiveExpiryMonitor } from '@/hooks/useLiveClock';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
 import {
   ALLERGEN_LABELS,
@@ -61,6 +62,7 @@ const HISTORY_STATUSES = new Set<Donation['status']>([
 
 export function DonorDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const nowMs = useLiveExpiryMonitor();
   const {
     organizations,
     donations,
@@ -81,6 +83,8 @@ export function DonorDashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [scopeAllDonors, setScopeAllDonors] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
+  const [reviewNotes, setReviewNotes] = useState('');
   const [cancelTarget, setCancelTarget] = useState<Donation | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [verifyPickupTarget, setVerifyPickupTarget] = useState<{
@@ -95,6 +99,10 @@ export function DonorDashboardPage() {
     p.set('tab', next);
     setSearchParams(p, { replace: true });
   };
+
+  useEffect(() => {
+    setReviewNotes('');
+  }, [selectedId]);
 
   useEffect(() => {
     if (searchParams.get('new') === '1') {
@@ -148,7 +156,9 @@ export function DonorDashboardPage() {
     const totalAllocated = scopedDonations
       .filter((d) => d.status !== 'ineligible' && d.status !== 'cancelled')
       .reduce((s, d) => s + (d.totalServings - d.remainingServings), 0);
-    const urgentCount = activeList.filter((d) => formatRemainingDuration(d.expiresAt).isUrgent).length;
+    const urgentCount = activeList.filter(
+      (d) => formatRemainingDuration(d.expiresAt, nowMs).isUrgent,
+    ).length;
     const scheduledPickupsCount = pickups.filter(
       (p) =>
         p.status === 'scheduled' &&
@@ -162,15 +172,15 @@ export function DonorDashboardPage() {
       urgentCount,
       scheduledPickupsCount,
     };
-  }, [scopedDonations, pickups]);
+  }, [scopedDonations, pickups, nowMs]);
 
   const urgentOrReview = useMemo(() => {
     return scopedDonations.filter(
       (d) =>
         d.status === 'requires_review' ||
-        (ACTIVE_STATUSES.has(d.status) && formatRemainingDuration(d.expiresAt).isUrgent),
+        (ACTIVE_STATUSES.has(d.status) && formatRemainingDuration(d.expiresAt, nowMs).isUrgent),
     );
-  }, [scopedDonations]);
+  }, [scopedDonations, nowMs]);
 
   const selectedAllocations = useMemo(
     () => (selectedDonation ? allocations.filter((a) => a.donationId === selectedDonation.id) : []),
@@ -272,6 +282,9 @@ export function DonorDashboardPage() {
                   onClick={() => {
                     setSelectedId(d.id);
                     if (d.status === 'requires_review') setTab('review');
+                    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches) {
+                      setMobileInspectorOpen(true);
+                    }
                   }}
                   className="rounded-full border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-1 text-[12px] font-medium text-[var(--zw-ink)] hover:border-[var(--zw-oxblood)] cursor-pointer"
                 >
@@ -325,7 +338,7 @@ export function DonorDashboardPage() {
               <div className="space-y-2.5">
                 {filteredDonations.map((don) => {
                   const selected = selectedDonation?.id === don.id;
-                  const timeInfo = formatRemainingDuration(don.expiresAt);
+                  const timeInfo = formatRemainingDuration(don.expiresAt, nowMs);
                   const allocatedPct =
                     don.totalServings > 0
                       ? Math.round(((don.totalServings - don.remainingServings) / don.totalServings) * 100)
@@ -336,7 +349,12 @@ export function DonorDashboardPage() {
                     <button
                       key={don.id}
                       type="button"
-                      onClick={() => setSelectedId(don.id)}
+                      onClick={() => {
+                        setSelectedId(don.id);
+                        if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches) {
+                          setMobileInspectorOpen(true);
+                        }
+                      }}
                       className={clsx(
                         'w-full text-left rounded-[var(--zw-radius-card)] border p-4 transition-[background-color,border-color] duration-150 cursor-pointer',
                         selected
@@ -389,10 +407,14 @@ export function DonorDashboardPage() {
             )}
           </div>
 
-          {/* Contextual Side Inspector */}
-          <div className="lg:col-span-5">
+          {/* Contextual Side Inspector (Desktop inline, Mobile slide-over drawer) */}
+          <div className="hidden lg:block lg:col-span-5">
             {selectedDonation ? (
-              <Panel surface="paper" padding="lg" className="space-y-5 sticky top-20">
+              <Panel
+                surface="paper"
+                padding="lg"
+                className="space-y-5 sticky top-20 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--zw-border)] pb-4">
                   <div className="min-w-0">
                     <h2 className="font-serif text-[22px] font-semibold leading-snug text-[var(--zw-ink)]">
@@ -441,12 +463,28 @@ export function DonorDashboardPage() {
                 {/* Simulated coordinator review actions when requires_review */}
                 {selectedDonation.status === 'requires_review' && (
                   <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-review-border)] bg-[var(--zw-review-bg)]/55 p-3.5 space-y-2.5">
-                    <div className="text-[13px] font-semibold text-[var(--zw-review-fg)]">
-                      Simulated coordinator review action
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-[var(--zw-review-fg)]">
+                        Simulated coordinator review action
+                      </span>
+                      <Badge tone="review">Coordinator role (demo)</Badge>
                     </div>
                     <p className="text-[12.5px] text-[var(--zw-ink)]">
                       Verify core temperature and remaining transport window physically before releasing to the NGO feed.
                     </p>
+                    <div>
+                      <label htmlFor="coordinator-review-note" className="block text-[12px] font-medium text-[var(--zw-ink)]">
+                        Dock inspection note (optional)
+                      </label>
+                      <input
+                        id="coordinator-review-note"
+                        type="text"
+                        value={reviewNotes}
+                        onChange={(e) => setReviewNotes(e.target.value)}
+                        placeholder="e.g. Core probe 64 °C verified, sealed Cambros…"
+                        className="mt-1 h-9 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-2.5 text-[12.5px]"
+                      />
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
@@ -455,9 +493,12 @@ export function DonorDashboardPage() {
                           await reviewFlaggedDonation({
                             donationId: selectedDonation.id,
                             decision: 'approve_to_available',
-                            reviewerName: activeDonor.contactName,
-                            notes: 'Physical core temperature verified; cleared for NGO feed.',
+                            reviewerName: `${activeDonor.contactName} (Coordinator)`,
+                            notes:
+                              reviewNotes.trim() ||
+                              'Physical core temperature verified; cleared for NGO feed.',
                           });
+                          setReviewNotes('');
                           toast.success('Listing cleared to NGO discovery feed.');
                         }}
                       >
@@ -471,9 +512,12 @@ export function DonorDashboardPage() {
                           await reviewFlaggedDonation({
                             donationId: selectedDonation.id,
                             decision: 'mark_ineligible',
-                            reviewerName: activeDonor.contactName,
-                            notes: 'Withheld after manual temperature check.',
+                            reviewerName: `${activeDonor.contactName} (Coordinator)`,
+                            notes:
+                              reviewNotes.trim() ||
+                              'Withheld after manual temperature check.',
                           });
+                          setReviewNotes('');
                           toast.info('Listing marked ineligible.');
                         }}
                       >
@@ -572,6 +616,87 @@ export function DonorDashboardPage() {
           </div>
         </div>
       </div>
+
+      {selectedDonation && (
+        <Dialog
+          open={mobileInspectorOpen}
+          onOpenChange={setMobileInspectorOpen}
+          variant="drawer"
+          title={selectedDonation.title}
+          description={`${selectedDonation.locationLabel} · Pickup ${formatTimeWindow(selectedDonation.pickupWindowStart, selectedDonation.pickupWindowEnd)}`}
+        >
+          <div className="space-y-5">
+            <div className="flex items-center justify-between">
+              <DonationStatusBadge status={selectedDonation.status} />
+              <span className="text-[12.5px] font-medium tabular-nums text-[var(--zw-ink-muted)]">
+                {selectedDonation.remainingServings} / {selectedDonation.totalServings} servings open
+              </span>
+            </div>
+            <ScreeningPanel screening={selectedDonation.screening} />
+            <div className="space-y-2">
+              <div className="text-[13px] font-semibold text-[var(--zw-ink)]">
+                Recipient NGO allocations ({selectedAllocations.length})
+              </div>
+              {selectedAllocations.length === 0 ? (
+                <p className="rounded-[var(--zw-radius-control)] border border-dashed border-[var(--zw-border)] px-3 py-2.5 text-[12.5px] text-[var(--zw-ink-muted)]">
+                  No NGO reservations yet.
+                </p>
+              ) : (
+                selectedAllocations.map((alc) => {
+                  const ngo = organizations.find((o) => o.id === alc.ngoId);
+                  const pickup = pickups.find((p) => p.allocationId === alc.id);
+                  return (
+                    <div
+                      key={alc.id}
+                      className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)]/70 p-3 text-[13px] space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--zw-ink)]">{ngo?.name ?? alc.ngoId}</span>
+                        <AllocationStatusBadge status={alc.status} />
+                      </div>
+                      <div className="text-[12px] text-[var(--zw-ink-muted)] tabular-nums">
+                        {alc.allocatedServings} servings reserved
+                        {pickup && ` · ${formatDateTime(pickup.scheduledFor)}`}
+                      </div>
+                      {pickup && pickup.status === 'scheduled' && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setMobileInspectorOpen(false);
+                            setVerifyPickupTarget({
+                              pickup,
+                              donationTitle: selectedDonation.title,
+                              servings: alc.allocatedServings,
+                            });
+                          }}
+                        >
+                          Confirm handoff collected
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            <LifecycleTimeline currentStatus={selectedDonation.status} events={selectedEvents} />
+            {['available', 'matched', 'allocated', 'requires_review'].includes(selectedDonation.status) && (
+              <div className="border-t border-[var(--zw-border)] pt-3 flex justify-end">
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => {
+                    setMobileInspectorOpen(false);
+                    setCancelTarget(selectedDonation);
+                  }}
+                >
+                  Cancel donation
+                </Button>
+              </div>
+            )}
+          </div>
+        </Dialog>
+      )}
 
       <CreateDonationDialog
         open={createOpen}

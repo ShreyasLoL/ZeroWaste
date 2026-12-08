@@ -218,10 +218,20 @@ export class MockPlatformService implements PlatformServiceContract {
 
     const nowIso = new Date().toISOString();
     const updated: Donation = { ...existing, status: 'cancelled', updatedAt: nowIso };
+    const affectedNgoIds = new Set(
+      this.state.allocations
+        .filter((a) => a.donationId === donationId && a.status !== 'cancelled' && a.status !== 'completed')
+        .map((a) => a.ngoId),
+    );
     const updatedAllocations = this.state.allocations.map((a) =>
-      a.donationId === donationId && a.status !== 'cancelled'
+      a.donationId === donationId && a.status !== 'cancelled' && a.status !== 'completed'
         ? { ...a, status: 'cancelled' as const }
         : a,
+    );
+    const updatedPickups = this.state.pickups.map((p) =>
+      p.donationId === donationId && p.status === 'scheduled'
+        ? { ...p, status: 'cancelled' as const }
+        : p,
     );
 
     const event: StatusEvent = {
@@ -235,11 +245,25 @@ export class MockPlatformService implements PlatformServiceContract {
       timestamp: nowIso,
     };
 
+    const notificationsToAdd: NotificationItem[] = [...affectedNgoIds].map((ngoId) => ({
+      id: makeId('notif'),
+      recipientRole: 'ngo',
+      recipientOrgId: ngoId,
+      title: `Donation cancelled: ${existing.title}`,
+      detail: reason.trim() || 'The donor withdrew this surplus batch prior to collection.',
+      donationId,
+      severity: 'warning',
+      createdAt: nowIso,
+      read: false,
+    }));
+
     this.state = {
       ...this.state,
       donations: this.state.donations.map((d) => (d.id === donationId ? updated : d)),
       allocations: updatedAllocations,
+      pickups: updatedPickups,
       statusEvents: [event, ...this.state.statusEvents],
+      notifications: [...notificationsToAdd, ...this.state.notifications],
     };
 
     return { donation: updated, event };
@@ -358,6 +382,23 @@ export class MockPlatformService implements PlatformServiceContract {
 
     if (!input.courierName.trim()) {
       throw new Error('Courier name is required to schedule pickup.');
+    }
+
+    const scheduledMs = new Date(input.scheduledFor).getTime();
+    if (Number.isNaN(scheduledMs)) {
+      throw new Error('Enter a valid pickup arrival date and time.');
+    }
+    const windowStartMs = new Date(donation.pickupWindowStart).getTime();
+    const windowEndMs = new Date(donation.pickupWindowEnd).getTime();
+    const expiresMs = new Date(donation.expiresAt).getTime();
+    if (!Number.isNaN(expiresMs) && scheduledMs > expiresMs) {
+      throw new Error('Pickup arrival cannot be scheduled after the collection deadline.');
+    }
+    if (!Number.isNaN(windowStartMs) && scheduledMs < windowStartMs - 60_000) {
+      throw new Error('Pickup arrival cannot be earlier than the donor pickup window start.');
+    }
+    if (!Number.isNaN(windowEndMs) && scheduledMs > windowEndMs + 60_000) {
+      throw new Error('Pickup arrival must fall within the donor pickup window.');
     }
 
     const nowIso = new Date().toISOString();
@@ -502,7 +543,12 @@ export class MockPlatformService implements PlatformServiceContract {
     const ngo = this.state.organizations.find((o) => o.id === pickup.ngoId);
     if (!allocation || !donation || !ngo) throw new Error('Related records missing.');
 
-    const nowIso = new Date().toISOString();
+    if (!canTransitionAllocation(allocation.status, 'pickup_unsuccessful')) {
+      throw new Error(`Allocation cannot transition from "${allocation.status}" to "pickup_unsuccessful".`);
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
     const updatedPickup: Pickup = {
       ...pickup,
       status: 'unsuccessful',
@@ -515,17 +561,22 @@ export class MockPlatformService implements PlatformServiceContract {
     const nextAllocations = this.state.allocations.map((a) =>
       a.id === allocation.id ? updatedAllocation : a,
     );
-    // Return uncollected servings to remaining pool if donation window is still open
-    const nextRemaining = donation.remainingServings + allocation.allocatedServings;
+    const isWindowOpen = new Date(donation.expiresAt).getTime() > nowMs;
+    const nextRemaining = isWindowOpen
+      ? Math.min(donation.totalServings, donation.remainingServings + allocation.allocatedServings)
+      : donation.remainingServings;
     const tentativeDonation: Donation = {
       ...donation,
-      remainingServings: Math.min(donation.totalServings, nextRemaining),
+      remainingServings: nextRemaining,
+      status: isWindowOpen ? donation.status : 'expired',
       updatedAt: nowIso,
     };
-    const nextStatus = deriveDonationStatusFromAllocations(
-      tentativeDonation,
-      nextAllocations.filter((a) => a.donationId === donation.id),
-    );
+    const nextStatus = isWindowOpen
+      ? deriveDonationStatusFromAllocations(
+          tentativeDonation,
+          nextAllocations.filter((a) => a.donationId === donation.id),
+        )
+      : 'expired';
     const updatedDonation: Donation = {
       ...tentativeDonation,
       status: nextStatus,
@@ -697,6 +748,73 @@ export class MockPlatformService implements PlatformServiceContract {
     };
 
     return { pickup: updatedPickup, allocation: updatedAllocation, donation: updatedDonation, event };
+  }
+
+  async sweepExpiredDonations(nowMs: number = Date.now()): Promise<{ expiredIds: string[] }> {
+    const expirableStatuses = new Set<Donation['status']>([
+      'available',
+      'matched',
+      'allocated',
+      'pickup_scheduled',
+      'requires_review',
+    ]);
+    const expiredDonations = this.state.donations.filter(
+      (d) => expirableStatuses.has(d.status) && new Date(d.expiresAt).getTime() <= nowMs,
+    );
+    if (expiredDonations.length === 0) {
+      return { expiredIds: [] };
+    }
+
+    const expiredIdSet = new Set(expiredDonations.map((d) => d.id));
+    const nowIso = new Date(nowMs).toISOString();
+
+    const nextDonations = this.state.donations.map((d) =>
+      expiredIdSet.has(d.id) ? { ...d, status: 'expired' as const, updatedAt: nowIso } : d,
+    );
+    const nextAllocations = this.state.allocations.map((a) =>
+      expiredIdSet.has(a.donationId) && (a.status === 'reserved' || a.status === 'pickup_scheduled')
+        ? { ...a, status: 'cancelled' as const }
+        : a,
+    );
+    const nextPickups = this.state.pickups.map((p) =>
+      expiredIdSet.has(p.donationId) && p.status === 'scheduled'
+        ? { ...p, status: 'cancelled' as const }
+        : p,
+    );
+
+    const newEvents: StatusEvent[] = expiredDonations.map((d) => ({
+      id: makeId('evt'),
+      donationId: d.id,
+      fromStatus: d.status,
+      toStatus: 'expired',
+      actorRole: 'system',
+      actorLabel: 'Collection window monitor',
+      note: 'Collection deadline elapsed prior to pickup completion; listing withdrawn.',
+      timestamp: nowIso,
+    }));
+
+    const newNotifications: NotificationItem[] = expiredDonations.map((d) => ({
+      id: makeId('notif'),
+      recipientRole: 'donor',
+      recipientOrgId: d.donorId,
+      title: `Collection window elapsed: ${d.title}`,
+      detail: 'Deadline passed; uncollected reservations were closed and listing moved to history.',
+      donationId: d.id,
+      severity: 'warning',
+      createdAt: nowIso,
+      read: false,
+    }));
+
+    this.state = {
+      ...this.state,
+      donations: nextDonations,
+      allocations: nextAllocations,
+      pickups: nextPickups,
+      statusEvents: [...newEvents, ...this.state.statusEvents],
+      notifications: [...newNotifications, ...this.state.notifications],
+    };
+
+    return { expiredIds: [...expiredIdSet] };
   }
 
   computeImpactSnapshot(snapshot: PlatformSnapshot): ImpactSnapshot {

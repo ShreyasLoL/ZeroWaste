@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { toast } from 'sonner';
@@ -77,9 +77,12 @@ export function CreateDonationDialog({
   const titleRef = useRef<HTMLInputElement | null>(null);
   const qtyRef = useRef<HTMLInputElement | null>(null);
   const servingsRef = useRef<HTMLInputElement | null>(null);
+  const preparedRef = useRef<HTMLInputElement | null>(null);
   const locationRef = useRef<HTMLInputElement | null>(null);
+  const pickupEndRef = useRef<HTMLInputElement | null>(null);
+  const expiresRef = useRef<HTMLInputElement | null>(null);
 
-  const resetDefaults = () => {
+  const resetDefaults = useCallback(() => {
     const t = Date.now();
     setStep(1);
     setTitle('');
@@ -97,7 +100,13 @@ export function CreateDonationDialog({
     setPickupEnd(toDatetimeLocalValue(new Date(t + 2.5 * 3_600_000).toISOString()));
     setExpiresAt(toDatetimeLocalValue(new Date(t + 3 * 3_600_000).toISOString()));
     setFieldErrors({});
-  };
+  }, [donor.addressLabel]);
+
+  useEffect(() => {
+    if (open) {
+      resetDefaults();
+    }
+  }, [open, donor.id, resetDefaults]);
 
   const livePreviewScreening = useMemo(() => {
     const safeIso = (val: string, fallbackOffsetMs: number) => {
@@ -146,6 +155,7 @@ export function CreateDonationDialog({
       errors.preparedAt = 'Preparation time cannot be in the future.';
     }
     setFieldErrors(errors);
+    if (errors.preparedAt) preparedRef.current?.focus();
     return Object.keys(errors).length === 0;
   };
 
@@ -167,6 +177,8 @@ export function CreateDonationDialog({
     }
     setFieldErrors(errors);
     if (errors.locationLabel) locationRef.current?.focus();
+    else if (errors.pickupEnd) pickupEndRef.current?.focus();
+    else if (errors.expiresAt) expiresRef.current?.focus();
     return Object.keys(errors).length === 0;
   };
 
@@ -277,13 +289,17 @@ export function CreateDonationDialog({
                 name="title"
                 type="text"
                 autoComplete="off"
+                aria-invalid={Boolean(fieldErrors.title)}
+                aria-describedby={fieldErrors.title ? 'don-title-error' : undefined}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Steamed rice, sambar & sautéed greens…"
                 className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px] text-[var(--zw-ink)]"
               />
               {fieldErrors.title && (
-                <p className="mt-1 text-[12px] text-[var(--zw-error-fg)]">{fieldErrors.title}</p>
+                <p id="don-title-error" role="alert" className="mt-1 text-[12px] text-[var(--zw-error-fg)]">
+                  {fieldErrors.title}
+                </p>
               )}
             </div>
 
@@ -319,6 +335,8 @@ export function CreateDonationDialog({
                     type="number"
                     min="0.5"
                     step="0.5"
+                    aria-invalid={Boolean(fieldErrors.quantityValue)}
+                    aria-describedby={fieldErrors.quantityValue ? 'don-qty-error' : undefined}
                     value={quantityValue}
                     onChange={(e) => setQuantityValue(e.target.value)}
                     className="w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px] tabular-nums"
@@ -336,7 +354,9 @@ export function CreateDonationDialog({
                   </select>
                 </div>
                 {fieldErrors.quantityValue && (
-                  <p className="mt-1 text-[12px] text-[var(--zw-error-fg)]">{fieldErrors.quantityValue}</p>
+                  <p id="don-qty-error" role="alert" className="mt-1 text-[12px] text-[var(--zw-error-fg)]">
+                    {fieldErrors.quantityValue}
+                  </p>
                 )}
               </div>
 
@@ -351,12 +371,16 @@ export function CreateDonationDialog({
                   type="number"
                   min="1"
                   step="1"
+                  aria-invalid={Boolean(fieldErrors.totalServings)}
+                  aria-describedby={fieldErrors.totalServings ? 'don-servings-error' : undefined}
                   value={totalServings}
                   onChange={(e) => setTotalServings(e.target.value)}
                   className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px] tabular-nums"
                 />
                 {fieldErrors.totalServings && (
-                  <p className="mt-1 text-[12px] text-[var(--zw-error-fg)]">{fieldErrors.totalServings}</p>
+                  <p id="don-servings-error" role="alert" className="mt-1 text-[12px] text-[var(--zw-error-fg)]">
+                    {fieldErrors.totalServings}
+                  </p>
                 )}
               </div>
             </div>
@@ -455,14 +479,19 @@ export function CreateDonationDialog({
                   </div>
                 </div>
                 <input
+                  ref={preparedRef}
                   id="don-prepared"
                   type="datetime-local"
+                  aria-invalid={Boolean(fieldErrors.preparedAt)}
+                  aria-describedby={fieldErrors.preparedAt ? 'don-prepared-error' : undefined}
                   value={preparedAt}
                   onChange={(e) => setPreparedAt(e.target.value)}
                   className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px]"
                 />
                 {fieldErrors.preparedAt && (
-                  <p className="mt-1 text-[12px] text-[var(--zw-error-fg)]">{fieldErrors.preparedAt}</p>
+                  <p id="don-prepared-error" role="alert" className="mt-1 text-[12px] text-[var(--zw-error-fg)]">
+                    {fieldErrors.preparedAt}
+                  </p>
                 )}
               </div>
             </div>
@@ -539,12 +568,16 @@ export function CreateDonationDialog({
                 ref={locationRef}
                 id="don-location"
                 type="text"
+                aria-invalid={Boolean(fieldErrors.locationLabel)}
+                aria-describedby={fieldErrors.locationLabel ? 'don-location-error' : undefined}
                 value={locationLabel}
                 onChange={(e) => setLocationLabel(e.target.value)}
                 className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px]"
               />
               {fieldErrors.locationLabel && (
-                <p className="mt-1 text-[12px] text-[var(--zw-error-fg)]">{fieldErrors.locationLabel}</p>
+                <p id="don-location-error" role="alert" className="mt-1 text-[12px] text-[var(--zw-error-fg)]">
+                  {fieldErrors.locationLabel}
+                </p>
               )}
             </div>
 
@@ -567,14 +600,19 @@ export function CreateDonationDialog({
                   Pickup closes
                 </label>
                 <input
+                  ref={pickupEndRef}
                   id="don-pickup-end"
                   type="datetime-local"
+                  aria-invalid={Boolean(fieldErrors.pickupEnd)}
+                  aria-describedby={fieldErrors.pickupEnd ? 'don-pickup-end-error' : undefined}
                   value={pickupEnd}
                   onChange={(e) => setPickupEnd(e.target.value)}
                   className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-2.5 py-2 text-[13px]"
                 />
                 {fieldErrors.pickupEnd && (
-                  <p className="mt-1 text-[12px] text-[var(--zw-error-fg)]">{fieldErrors.pickupEnd}</p>
+                  <p id="don-pickup-end-error" role="alert" className="mt-1 text-[12px] text-[var(--zw-error-fg)]">
+                    {fieldErrors.pickupEnd}
+                  </p>
                 )}
               </div>
 
@@ -583,14 +621,19 @@ export function CreateDonationDialog({
                   Collection deadline
                 </label>
                 <input
+                  ref={expiresRef}
                   id="don-expires"
                   type="datetime-local"
+                  aria-invalid={Boolean(fieldErrors.expiresAt)}
+                  aria-describedby={fieldErrors.expiresAt ? 'don-expires-error' : undefined}
                   value={expiresAt}
                   onChange={(e) => setExpiresAt(e.target.value)}
                   className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-2.5 py-2 text-[13px]"
                 />
                 {fieldErrors.expiresAt && (
-                  <p className="mt-1 text-[12px] text-[var(--zw-error-fg)]">{fieldErrors.expiresAt}</p>
+                  <p id="don-expires-error" role="alert" className="mt-1 text-[12px] text-[var(--zw-error-fg)]">
+                    {fieldErrors.expiresAt}
+                  </p>
                 )}
               </div>
             </div>

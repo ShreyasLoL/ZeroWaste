@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -26,6 +26,15 @@ export function CollectionVerificationDialog({
   const [allergensConfirmed, setAllergensConfirmed] = useState(false);
   const [verifierName, setVerifierName] = useState(defaultVerifierName);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setVerifierName(defaultVerifierName);
+      setTemperatureChecked(false);
+      setPackagingIntact(false);
+      setAllergensConfirmed(false);
+    }
+  }, [open, defaultVerifierName]);
 
   const allChecked =
     temperatureChecked && packagingIntact && allergensConfirmed && verifierName.trim().length >= 2;

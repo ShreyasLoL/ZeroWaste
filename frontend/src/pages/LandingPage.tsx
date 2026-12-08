@@ -16,55 +16,63 @@ import { AllocationNetworkViz } from '@/components/visualization/AllocationNetwo
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Panel } from '@/components/ui/Panel';
+import { TabPanel, Tabs } from '@/components/ui/Tabs';
+import { useLiveExpiryMonitor } from '@/hooks/useLiveClock';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
 import {
   EXCEPTIONAL_LIFECYCLE_STATES,
   PRIMARY_LIFECYCLE_STAGES,
 } from '@/lib/lifecycle';
+import { STORAGE_AGE_THRESHOLDS } from '@/lib/screening';
 
 const STORAGE_WINDOWS = [
   {
     id: 'hot',
     label: 'Hot-held (≥ 60 °C)',
-    eligibleHours: 2.5,
-    reviewMaxHours: 4.0,
+    eligibleHours: STORAGE_AGE_THRESHOLDS.hot_held_above_60c.eligibleMaxHours,
+    reviewMaxHours: STORAGE_AGE_THRESHOLDS.hot_held_above_60c.reviewMaxHours,
     scaleMaxHours: 24,
     note: 'Cooked institutional trays held in electric warmers or insulated Cambro carriers. Rapid dispatch prioritized.',
   },
   {
     id: 'chilled',
     label: 'Refrigerated (≤ 5 °C)',
-    eligibleHours: 18,
-    reviewMaxHours: 24,
+    eligibleHours: STORAGE_AGE_THRESHOLDS.refrigerated_below_5c.eligibleMaxHours,
+    reviewMaxHours: STORAGE_AGE_THRESHOLDS.refrigerated_below_5c.reviewMaxHours,
     scaleMaxHours: 28,
     note: 'Blast-chilled prepared meals and dairy. Requires insulated totes or refrigerated van transport.',
   },
   {
     id: 'ambient',
     label: 'Ambient dry',
-    eligibleHours: 12,
-    reviewMaxHours: 36,
+    eligibleHours: STORAGE_AGE_THRESHOLDS.ambient_dry.eligibleMaxHours,
+    reviewMaxHours: STORAGE_AGE_THRESHOLDS.ambient_dry.reviewMaxHours,
     scaleMaxHours: 40,
     note: 'Unstuffed bakery goods, produce, and sealed dry staples. Excluded for cooked meals or chilled dairy.',
   },
   {
     id: 'frozen',
     label: 'Frozen (≤ −18 °C)',
-    eligibleHours: 72,
-    reviewMaxHours: 120,
+    eligibleHours: STORAGE_AGE_THRESHOLDS.frozen_below_minus18c.eligibleMaxHours,
+    reviewMaxHours: STORAGE_AGE_THRESHOLDS.frozen_below_minus18c.reviewMaxHours,
     scaleMaxHours: 128,
     note: 'Longer redistribution horizon when recipient NGOs confirm freezer receiving capacity.',
   },
 ] as const;
 
 export function LandingPage() {
+  useLiveExpiryMonitor();
   const [heroPaused, setHeroPaused] = useState(false);
   const [selectedStorageId, setSelectedStorageId] = useState<(typeof STORAGE_WINDOWS)[number]['id']>('hot');
   const [selectedStageIdx, setSelectedStageIdx] = useState(3);
   const [selectedExceptionIdx, setSelectedExceptionIdx] = useState<number | null>(null);
 
+  const donations = usePlatformStore((s) => s.donations);
+  const allocations = usePlatformStore((s) => s.allocations);
   const getImpactSnapshot = usePlatformStore((s) => s.getImpactSnapshot);
   const impact = getImpactSnapshot();
+  void donations;
+  void allocations;
 
   const activeStorage = STORAGE_WINDOWS.find((w) => w.id === selectedStorageId) ?? STORAGE_WINDOWS[0];
   const activeStage = PRIMARY_LIFECYCLE_STAGES[selectedStageIdx] ?? PRIMARY_LIFECYCLE_STAGES[0]!;
@@ -178,59 +186,53 @@ export function LandingPage() {
                   </Badge>
                 </div>
 
-                <div className="flex flex-wrap gap-2" role="tablist" aria-label="Storage condition thresholds">
-                  {STORAGE_WINDOWS.map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selectedStorageId === w.id}
-                      onClick={() => setSelectedStorageId(w.id)}
-                      className={`rounded-[var(--zw-radius-control)] border px-3 py-1.5 text-[13px] font-medium transition-[background-color,border-color,color] duration-150 cursor-pointer ${
-                        selectedStorageId === w.id
-                          ? 'border-[var(--zw-oxblood)] bg-[var(--zw-oxblood)] text-[var(--zw-surface)]'
-                          : 'border-[var(--zw-border)] bg-[var(--zw-surface)] text-[var(--zw-ink)] hover:border-[var(--zw-ink-muted)]'
-                      }`}
-                    >
-                      {w.label}
-                    </button>
-                  ))}
-                </div>
+                <Tabs
+                  value={selectedStorageId}
+                  onValueChange={(next) =>
+                    setSelectedStorageId(next as (typeof STORAGE_WINDOWS)[number]['id'])
+                  }
+                  options={STORAGE_WINDOWS.map((w) => ({
+                    value: w.id,
+                    label: w.label,
+                  }))}
+                >
+                  <TabPanel value={activeStorage.id} className="space-y-4 pt-4">
+                    {/* Proportional timeline bar */}
+                    <div className="space-y-2.5">
+                      <div className="h-5 w-full overflow-hidden rounded-full border border-[var(--zw-border)] bg-[var(--zw-surface)] flex">
+                        <div
+                          style={{ width: `${(activeStorage.eligibleHours / activeStorage.scaleMaxHours) * 100}%` }}
+                          className="h-full bg-[var(--zw-oxblood)] transition-[width] duration-300 ease-[var(--ease-out)]"
+                          title={`Eligible consideration window: 0–${activeStorage.eligibleHours}h`}
+                        />
+                        <div
+                          style={{
+                            width: `${((activeStorage.reviewMaxHours - activeStorage.eligibleHours) / activeStorage.scaleMaxHours) * 100}%`,
+                          }}
+                          className="h-full bg-[var(--zw-dusty-rose)] transition-[width] duration-300 ease-[var(--ease-out)]"
+                          title={`Coordinator review zone: ${activeStorage.eligibleHours}–${activeStorage.reviewMaxHours}h`}
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-3 text-[12px] tabular-nums text-[var(--zw-ink-muted)]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2.5 w-2.5 rounded-sm bg-[var(--zw-oxblood)]" aria-hidden="true" />
+                          Eligible for consideration: 0–{activeStorage.eligibleHours}h
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2.5 w-2.5 rounded-sm bg-[var(--zw-dusty-rose)]" aria-hidden="true" />
+                          Requires coordinator review: {activeStorage.eligibleHours}–{activeStorage.reviewMaxHours}h
+                        </span>
+                        <span>
+                          &gt; {activeStorage.reviewMaxHours}h: Ineligible
+                        </span>
+                      </div>
+                    </div>
 
-                {/* Proportional timeline bar */}
-                <div className="space-y-2.5 pt-2">
-                  <div className="h-5 w-full overflow-hidden rounded-full border border-[var(--zw-border)] bg-[var(--zw-surface)] flex">
-                    <div
-                      style={{ width: `${(activeStorage.eligibleHours / activeStorage.scaleMaxHours) * 100}%` }}
-                      className="h-full bg-[var(--zw-oxblood)] transition-[width] duration-300 ease-[var(--ease-out)]"
-                      title={`Eligible consideration window: 0–${activeStorage.eligibleHours}h`}
-                    />
-                    <div
-                      style={{
-                        width: `${((activeStorage.reviewMaxHours - activeStorage.eligibleHours) / activeStorage.scaleMaxHours) * 100}%`,
-                      }}
-                      className="h-full bg-[var(--zw-dusty-rose)] transition-[width] duration-300 ease-[var(--ease-out)]"
-                      title={`Coordinator review zone: ${activeStorage.eligibleHours}–${activeStorage.reviewMaxHours}h`}
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-[12px] tabular-nums text-[var(--zw-ink-muted)]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-sm bg-[var(--zw-oxblood)]" aria-hidden="true" />
-                      Eligible for consideration: 0–{activeStorage.eligibleHours}h
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-sm bg-[var(--zw-dusty-rose)]" aria-hidden="true" />
-                      Requires coordinator review: {activeStorage.eligibleHours}–{activeStorage.reviewMaxHours}h
-                    </span>
-                    <span>
-                      &gt; {activeStorage.reviewMaxHours}h: Ineligible
-                    </span>
-                  </div>
-                </div>
-
-                <p className="text-[14px] leading-[1.6] text-[var(--zw-ink-muted)]">
-                  {activeStorage.note}
-                </p>
+                    <p className="text-[14px] leading-[1.6] text-[var(--zw-ink-muted)]">
+                      {activeStorage.note}
+                    </p>
+                  </TabPanel>
+                </Tabs>
 
                 <p className="border-t border-[var(--zw-border)] pt-3 text-[12px] text-[var(--zw-ink-muted)]">
                   Preliminary software screening checks configured time and storage criteria only; it never substitutes for physical human food-safety inspection at handoff.
@@ -261,6 +263,7 @@ export function LandingPage() {
                       <button
                         key={stage.status}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => {
                           setSelectedStageIdx(idx);
                           setSelectedExceptionIdx(null);
@@ -293,6 +296,7 @@ export function LandingPage() {
                         <button
                           key={exc.status}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => setSelectedExceptionIdx(idx)}
                           className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-[background-color,border-color] duration-150 cursor-pointer ${
                             active

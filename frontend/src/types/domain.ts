@@ -170,6 +170,7 @@ export interface DonationRecommendation {
   methodology: 'deterministic_weighted_heuristic_demo';
   factors: RecommendationFactor[];
   summaryReason: string;
+  avoidedAllergenMatches?: Allergen[];
 }
 
 export type AllocationStatus =

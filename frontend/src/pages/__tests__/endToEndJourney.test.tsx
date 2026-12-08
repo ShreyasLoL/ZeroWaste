@@ -159,10 +159,13 @@ describe('ZeroWaste rendered UI integration', () => {
     expect(completedBadges.length).toBeGreaterThan(0);
     ngoView.unmount();
 
-    // 3. Intelligence page reflects live session data
+    // 3. Intelligence page reflects live session data and supports keyboard selection
     const intelView = renderAt('/intelligence');
     expect(screen.getByRole('heading', { name: /intelligence & allocation network/i })).toBeInTheDocument();
     expect(screen.getByText(/POST \/v1\/matching\/recommend/i)).toBeInTheDocument();
+    const donorNodeBtn = screen.getByRole('button', { name: /donor node deccan culinary commissary/i });
+    fireEvent.keyDown(donorNodeBtn, { key: 'Enter' });
+    expect(screen.getByText(/active session donations/i)).toBeInTheDocument();
     intelView.unmount();
   });
 });

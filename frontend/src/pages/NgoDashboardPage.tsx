@@ -27,6 +27,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { ScreeningPanel } from '@/features/donations/ScreeningPanel';
 import { CompatibilityPanel } from '@/features/matching/CompatibilityPanel';
 import { CollectionVerificationDialog } from '@/features/pickups/CollectionVerificationDialog';
+import { useLiveExpiryMonitor } from '@/hooks/useLiveClock';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
 import {
   ALLERGEN_LABELS,
@@ -51,6 +52,7 @@ import type {
 
 export function NgoDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const nowMs = useLiveExpiryMonitor();
   const {
     organizations,
     donations,
@@ -79,7 +81,9 @@ export function NgoDashboardPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<DonationCategory | 'all'>('all');
+  const [hideAvoidedAllergens, setHideAvoidedAllergens] = useState(false);
   const [selectedDonationId, setSelectedDonationId] = useState<string | null>(null);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [reserveServingsInput, setReserveServingsInput] = useState('30');
   const [reserveNotes, setReserveNotes] = useState('');
   const [reserveError, setReserveError] = useState<string | null>(null);
@@ -88,6 +92,7 @@ export function NgoDashboardPage() {
   // Pickup scheduling state
   const [scheduleTarget, setScheduleTarget] = useState<Allocation | null>(null);
   const [pickupTime, setPickupTime] = useState('');
+  const [pickupError, setPickupError] = useState<string | null>(null);
   const [vehicleType, setVehicleType] = useState<VehicleType>(
     activeNgo.hasColdChainTransport ? 'insulated_van' : 'sedan_totes',
   );
@@ -105,6 +110,14 @@ export function NgoDashboardPage() {
   const [distributeTarget, setDistributeTarget] = useState<Allocation | null>(null);
   const [distributedServingsInput, setDistributedServingsInput] = useState('');
   const [distributionNotes, setDistributionNotes] = useState('');
+  const [distributionError, setDistributionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setVehicleType(activeNgo.hasColdChainTransport ? 'insulated_van' : 'sedan_totes');
+    setSelectedDonationId(null);
+    setReserveError(null);
+    setMobileInspectorOpen(false);
+  }, [activeNgo.id, activeNgo.hasColdChainTransport]);
 
   const ngoCapacityMax = activeNgo.dailyCapacityServings ?? 150;
   const ngoUsedServings = useMemo(
@@ -114,8 +127,8 @@ export function NgoDashboardPage() {
   const ngoRemainingCapacity = Math.max(0, ngoCapacityMax - ngoUsedServings);
 
   const recommendations = useMemo(
-    () => computeRecommendationsForNgo(activeNgo, donations, organizations, allocations),
-    [activeNgo, donations, organizations, allocations],
+    () => computeRecommendationsForNgo(activeNgo, donations, organizations, allocations, nowMs),
+    [activeNgo, donations, organizations, allocations, nowMs],
   );
 
   const filteredRecommendations = useMemo(() => {
@@ -123,6 +136,7 @@ export function NgoDashboardPage() {
       const don = donations.find((d) => d.id === rec.donationId);
       if (!don) return false;
       if (categoryFilter !== 'all' && don.category !== categoryFilter) return false;
+      if (hideAvoidedAllergens && (rec.avoidedAllergenMatches?.length ?? 0) > 0) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const donor = organizations.find((o) => o.id === don.donorId);
@@ -135,7 +149,7 @@ export function NgoDashboardPage() {
       }
       return true;
     });
-  }, [recommendations, donations, organizations, categoryFilter, searchQuery]);
+  }, [recommendations, donations, organizations, categoryFilter, hideAvoidedAllergens, searchQuery]);
 
   const selectedRec =
     filteredRecommendations.find((r) => r.donationId === selectedDonationId) ??
@@ -187,9 +201,9 @@ export function NgoDashboardPage() {
     [myAllocations],
   );
 
-  const handleReserve = async (e: React.FormEvent) => {
+  const handleReserve = async (e: React.FormEvent): Promise<boolean> => {
     e.preventDefault();
-    if (!selectedDonation) return;
+    if (!selectedDonation) return false;
 
     const requested = Number(reserveServingsInput);
     const check = validateAllocationRequest(
@@ -200,7 +214,7 @@ export function NgoDashboardPage() {
     );
     if (!check.valid) {
       setReserveError(check.error ?? 'Invalid allocation quantity.');
-      return;
+      return false;
     }
 
     setReserveError(null);
@@ -219,10 +233,12 @@ export function NgoDashboardPage() {
           onClick: () => setTab('pickups'),
         },
       });
+      return true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to reserve allocation.';
       setReserveError(msg);
       toast.error(msg);
+      return false;
     } finally {
       setReserving(false);
     }
@@ -239,6 +255,7 @@ export function NgoDashboardPage() {
         ).toISOString()
       : new Date(Date.now() + 30 * 60_000).toISOString();
     setPickupTime(toDatetimeLocalValue(defaultTime));
+    setPickupError(null);
     setScheduleTarget(alc);
   };
 
@@ -342,6 +359,17 @@ export function NgoDashboardPage() {
                     </option>
                   ))}
                 </select>
+                {(activeNgo.avoidedAllergens?.length ?? 0) > 0 && (
+                  <label className="inline-flex h-10 items-center gap-2 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 text-[13px] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={hideAvoidedAllergens}
+                      onChange={(e) => setHideAvoidedAllergens(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-[var(--zw-oxblood)]"
+                    />
+                    Hide avoided allergens
+                  </label>
+                )}
               </div>
 
               {filteredRecommendations.length === 0 ? (
@@ -355,14 +383,20 @@ export function NgoDashboardPage() {
                     const don = donations.find((d) => d.id === rec.donationId);
                     if (!don) return null;
                     const donor = organizations.find((o) => o.id === don.donorId);
-                    const timeInfo = formatRemainingDuration(don.expiresAt);
+                    const timeInfo = formatRemainingDuration(don.expiresAt, nowMs);
                     const selected = selectedDonation?.id === don.id;
+                    const avoidedClash = rec.avoidedAllergenMatches ?? [];
 
                     return (
                       <button
                         key={don.id}
                         type="button"
-                        onClick={() => setSelectedDonationId(don.id)}
+                        onClick={() => {
+                          setSelectedDonationId(don.id);
+                          if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches) {
+                            setMobileInspectorOpen(true);
+                          }
+                        }}
                         className={clsx(
                           'w-full text-left rounded-[var(--zw-radius-card)] border p-4 transition-[background-color,border-color] duration-150 cursor-pointer space-y-2.5',
                           selected
@@ -395,8 +429,13 @@ export function NgoDashboardPage() {
                               {don.remainingServings} / {don.totalServings} servings open
                             </Badge>
                             {don.allergens.length > 0 && (
-                              <Badge tone="review" icon={<ShieldAlert className="h-3 w-3" />}>
-                                {don.allergens.map((a) => ALLERGEN_LABELS[a]).join(', ')}
+                              <Badge
+                                tone={avoidedClash.length > 0 ? 'error' : 'review'}
+                                icon={<ShieldAlert className="h-3 w-3" />}
+                              >
+                                {avoidedClash.length > 0
+                                  ? `Avoided allergen: ${avoidedClash.map((a) => ALLERGEN_LABELS[a]).join(', ')}`
+                                  : don.allergens.map((a) => ALLERGEN_LABELS[a]).join(', ')}
                               </Badge>
                             )}
                           </div>
@@ -419,10 +458,14 @@ export function NgoDashboardPage() {
               )}
             </div>
 
-            {/* Right Contextual Inspector: Explainability + Reservation */}
-            <div className="lg:col-span-6">
+            {/* Right Contextual Inspector: Explainability + Reservation (Desktop inline, Mobile drawer) */}
+            <div className="hidden lg:block lg:col-span-6">
               {selectedDonation && selectedRec ? (
-                <Panel surface="paper" padding="lg" className="space-y-5 sticky top-20">
+                <Panel
+                  surface="paper"
+                  padding="lg"
+                  className="space-y-5 sticky top-20 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto"
+                >
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--zw-border)] pb-4">
                     <div>
                       <h2 className="font-serif text-[22px] font-semibold leading-snug text-[var(--zw-ink)]">
@@ -455,6 +498,20 @@ export function NgoDashboardPage() {
                       </dd>
                     </div>
                   </dl>
+
+                  {/* Allergen clash alert if NGO avoids any declared allergen */}
+                  {(selectedRec.avoidedAllergenMatches?.length ?? 0) > 0 && (
+                    <div
+                      role="alert"
+                      className="rounded-[var(--zw-radius-control)] border border-[var(--zw-error-border)] bg-[var(--zw-error-bg)]/70 px-3.5 py-2.5 text-[12.5px] font-medium text-[var(--zw-error-fg)]"
+                    >
+                      Allergen notice: This batch declares{' '}
+                      <strong>
+                        {selectedRec.avoidedAllergenMatches!.map((a) => ALLERGEN_LABELS[a]).join(', ')}
+                      </strong>
+                      , which is listed under {activeNgo.name}&apos;s avoided allergens.
+                    </div>
+                  )}
 
                   {/* Reserve allocation form */}
                   <form
@@ -657,6 +714,7 @@ export function NgoDashboardPage() {
                               setDistributeTarget(alc);
                               setDistributedServingsInput(String(alc.allocatedServings));
                               setDistributionNotes(`Served at ${activeNgo.name} meal counter.`);
+                              setDistributionError(null);
                             }}
                           >
                             Record distribution
@@ -712,15 +770,20 @@ export function NgoDashboardPage() {
           onSubmit={async (e) => {
             e.preventDefault();
             if (!scheduleTarget) return;
-            await schedulePickup({
-              allocationId: scheduleTarget.id,
-              scheduledFor: new Date(pickupTime).toISOString(),
-              vehicleType,
-              courierName,
-              insulatedContainersCount: Number(containersCount) || 1,
-            });
-            toast.success('Pickup dispatch scheduled.');
-            setScheduleTarget(null);
+            setPickupError(null);
+            try {
+              await schedulePickup({
+                allocationId: scheduleTarget.id,
+                scheduledFor: new Date(pickupTime).toISOString(),
+                vehicleType,
+                courierName,
+                insulatedContainersCount: Number(containersCount) || 1,
+              });
+              toast.success('Pickup dispatch scheduled.');
+              setScheduleTarget(null);
+            } catch (err) {
+              setPickupError(err instanceof Error ? err.message : 'Unable to schedule pickup.');
+            }
           }}
         >
           <div>
@@ -784,6 +847,12 @@ export function NgoDashboardPage() {
               className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px]"
             />
           </div>
+
+          {pickupError && (
+            <p role="alert" className="text-[12.5px] font-medium text-[var(--zw-error-fg)]">
+              {pickupError}
+            </p>
+          )}
 
           <div className="flex justify-end gap-2 pt-2 border-t border-[var(--zw-border)]">
             <Button variant="secondary" onClick={() => setScheduleTarget(null)}>
@@ -881,9 +950,21 @@ export function NgoDashboardPage() {
           onSubmit={async (e) => {
             e.preventDefault();
             if (!distributeTarget) return;
+            const parsedServings = Number(distributedServingsInput);
+            if (
+              !Number.isInteger(parsedServings) ||
+              parsedServings < 1 ||
+              parsedServings > distributeTarget.allocatedServings
+            ) {
+              setDistributionError(
+                `Enter a whole number between 1 and ${distributeTarget.allocatedServings} servings.`,
+              );
+              return;
+            }
+            setDistributionError(null);
             await recordDistribution(
               distributeTarget.id,
-              Number(distributedServingsInput) || distributeTarget.allocatedServings,
+              parsedServings,
               distributionNotes,
             );
             toast.success('Distribution logged.');
@@ -900,9 +981,17 @@ export function NgoDashboardPage() {
               min={1}
               max={distributeTarget?.allocatedServings ?? 1000}
               value={distributedServingsInput}
-              onChange={(e) => setDistributedServingsInput(e.target.value)}
+              onChange={(e) => {
+                setDistributedServingsInput(e.target.value);
+                setDistributionError(null);
+              }}
               className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px] tabular-nums"
             />
+            {distributionError && (
+              <p role="alert" className="mt-1 text-[12px] font-medium text-[var(--zw-error-fg)]">
+                {distributionError}
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor="dist-notes" className="block text-[13px] font-semibold">
@@ -926,6 +1015,75 @@ export function NgoDashboardPage() {
           </div>
         </form>
       </Dialog>
+      {/* Mobile slide-over inspector drawer */}
+      {selectedDonation && selectedRec && (
+        <Dialog
+          open={mobileInspectorOpen}
+          onOpenChange={setMobileInspectorOpen}
+          variant="drawer"
+          title={selectedDonation.title}
+          description={`${selectedDonor?.name ?? ''} · ${selectedDonation.locationLabel}`}
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <DonationStatusBadge status={selectedDonation.status} />
+              <span className="font-serif text-[20px] font-semibold tabular-nums text-[var(--zw-oxblood)]">
+                {selectedRec.compatibilityIndex}% fit
+              </span>
+            </div>
+            {(selectedRec.avoidedAllergenMatches?.length ?? 0) > 0 && (
+              <div
+                role="alert"
+                className="rounded-[var(--zw-radius-control)] border border-[var(--zw-error-border)] bg-[var(--zw-error-bg)]/70 px-3 py-2 text-[12.5px] font-medium text-[var(--zw-error-fg)]"
+              >
+                Avoided allergen declared: {selectedRec.avoidedAllergenMatches!.map((a) => ALLERGEN_LABELS[a]).join(', ')}
+              </div>
+            )}
+            <form
+              onSubmit={async (e) => {
+                const ok = await handleReserve(e);
+                if (ok) setMobileInspectorOpen(false);
+              }}
+              className="rounded-[var(--zw-radius-card)] border border-[var(--zw-oxblood)]/35 bg-[var(--zw-rose-wash)]/35 p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="font-semibold text-[var(--zw-ink)]">Reserve allocation</span>
+                <span className="tabular-nums text-[var(--zw-ink-muted)]">
+                  Max {Math.min(selectedDonation.remainingServings, ngoRemainingCapacity)}
+                </span>
+              </div>
+              <input
+                type="number"
+                aria-label="Mobile servings to reserve"
+                min={1}
+                step={1}
+                value={reserveServingsInput}
+                onChange={(e) => {
+                  setReserveServingsInput(e.target.value);
+                  setReserveError(null);
+                }}
+                className="h-10 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 text-[14px] font-semibold tabular-nums"
+              />
+              {reserveError && (
+                <p role="alert" className="text-[12.5px] font-medium text-[var(--zw-error-fg)]">
+                  {reserveError}
+                </p>
+              )}
+              <Button
+                type="submit"
+                variant="primary"
+                className="w-full"
+                loading={reserving}
+                disabled={ngoRemainingCapacity === 0}
+              >
+                Accept &amp; reserve servings
+              </Button>
+            </form>
+            <CompatibilityPanel recommendation={selectedRec} />
+            <ScreeningPanel screening={selectedDonation.screening} compact />
+          </div>
+        </Dialog>
+      )}
     </AppShell>
   );
 }

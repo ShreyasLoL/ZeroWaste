@@ -90,12 +90,27 @@ export function evaluateRecommendation(
     dietaryScore = 96;
   }
 
-  // 7. Pickup Availability Overlap
-  const pStartHour = new Date(donation.pickupWindowStart).getHours();
-  const pEndHour = new Date(donation.pickupWindowEnd).getHours();
-  const ngoStart = ngo.operatingStartHour ?? 7;
-  const ngoEnd = ngo.operatingEndHour ?? 22;
-  const overlapsWindow = pEndHour >= ngoStart && pStartHour <= ngoEnd;
+  // 7. Pickup Availability Overlap (minute-accurate across same-day and multi-day spans)
+  const pStartDate = new Date(donation.pickupWindowStart);
+  const pEndDate = new Date(donation.pickupWindowEnd);
+  const ngoStartMins = (ngo.operatingStartHour ?? 7) * 60;
+  const ngoEndMins = (ngo.operatingEndHour ?? 22) * 60;
+  const spanHours = (pEndDate.getTime() - pStartDate.getTime()) / 3_600_000;
+  let overlapsWindow = false;
+  if (!Number.isNaN(pStartDate.getTime()) && !Number.isNaN(pEndDate.getTime())) {
+    if (spanHours >= 24) {
+      overlapsWindow = true;
+    } else {
+      const pStartMins = pStartDate.getHours() * 60 + pStartDate.getMinutes();
+      const pEndMins = pEndDate.getHours() * 60 + pEndDate.getMinutes();
+      if (pEndMins >= pStartMins) {
+        overlapsWindow = pEndMins >= ngoStartMins && pStartMins <= ngoEndMins;
+      } else {
+        // Window wraps past midnight
+        overlapsWindow = pStartMins <= ngoEndMins || pEndMins >= ngoStartMins;
+      }
+    }
+  }
   const availabilityScore = overlapsWindow ? 90 : 35;
 
   const factors: RecommendationFactor[] = [
@@ -129,7 +144,7 @@ export function evaluateRecommendation(
       score: servingsFitScore,
       weight: 0.14,
       strength: strengthFromScore(servingsFitScore),
-      explanation: `${donation.remainingServings} unallocated servings available (suggested allocation: ${Math.max(10, idealShare)}).`,
+      explanation: `${donation.remainingServings} unallocated servings available (suggested allocation: ${idealShare}).`,
     },
     {
       key: 'demand_alignment',
@@ -186,6 +201,7 @@ export function evaluateRecommendation(
     methodology: 'deterministic_weighted_heuristic_demo',
     factors,
     summaryReason,
+    avoidedAllergenMatches: avoidedOverlap,
   };
 }
 

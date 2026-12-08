@@ -1,7 +1,12 @@
 import { create } from 'zustand';
 import { createSeedSnapshot } from '@/mocks/seedData';
 import type { PlatformSnapshot } from '@/services/contracts';
-import { MockPlatformService } from '@/services/mockPlatformService';
+import {
+  createPlatformService,
+  DEMO_STORAGE_KEY,
+  loadPersistedSnapshot,
+  persistSnapshot,
+} from '@/services/platformService';
 import type {
   CollectionVerificationChecklist,
   CreateAllocationInput,
@@ -12,48 +17,15 @@ import type {
   SchedulePickupInput,
 } from '@/types/domain';
 
-const STORAGE_KEY = 'zerowaste-demo-state-v1';
-
-function loadPersistedSnapshot(): PlatformSnapshot {
-  if (typeof window === 'undefined') {
-    return createSeedSnapshot();
-  }
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createSeedSnapshot();
-    const parsed = JSON.parse(raw) as Partial<PlatformSnapshot>;
-    if (
-      Array.isArray(parsed.organizations) &&
-      Array.isArray(parsed.donations) &&
-      Array.isArray(parsed.allocations) &&
-      Array.isArray(parsed.pickups) &&
-      Array.isArray(parsed.statusEvents) &&
-      Array.isArray(parsed.notifications)
-    ) {
-      return parsed as PlatformSnapshot;
-    }
-  } catch {
-    // Fall back to fresh seed state
-  }
-  return createSeedSnapshot();
-}
-
-function persistSnapshot(snapshot: PlatformSnapshot): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-const service = new MockPlatformService(loadPersistedSnapshot());
+const service = createPlatformService();
 
 interface PlatformStoreState extends PlatformSnapshot {
   activeDonorId: string;
   activeNgoId: string;
+  nowMs: number;
   setActiveDonorId: (id: string) => void;
   setActiveNgoId: (id: string) => void;
+  tickClock: (nowMs?: number, forceUpdate?: boolean) => Promise<void>;
 
   createDonation: (input: CreateDonationInput) => Promise<Donation>;
   reviewFlaggedDonation: (params: {
@@ -90,9 +62,21 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => {
     ...initial,
     activeDonorId: 'donor-deccan',
     activeNgoId: 'ngo-seva',
+    nowMs: Date.now(),
 
     setActiveDonorId: (id) => set({ activeDonorId: id }),
     setActiveNgoId: (id) => set({ activeNgoId: id }),
+
+    tickClock: async (nowMs = Date.now(), forceUpdate = true) => {
+      const { expiredIds } = await service.sweepExpiredDonations(nowMs);
+      if (expiredIds.length > 0) {
+        const next = service.getState();
+        persistSnapshot(next);
+        set({ ...next, nowMs });
+      } else if (forceUpdate) {
+        set({ nowMs });
+      }
+    },
 
     createDonation: async (input) => {
       const { donation } = await service.createDonation(input);
@@ -176,7 +160,18 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => {
         ...fresh,
         activeDonorId: 'donor-deccan',
         activeNgoId: 'ngo-seva',
+        nowMs: Date.now(),
       });
     },
   };
 });
+
+// Real-time cross-tab synchronization when Donor & NGO portals run in separate tabs
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event: StorageEvent) => {
+    if (event.key !== DEMO_STORAGE_KEY || !event.newValue) return;
+    const synced = loadPersistedSnapshot();
+    service.setState(synced);
+    usePlatformStore.setState({ ...synced, nowMs: Date.now() });
+  });
+}
