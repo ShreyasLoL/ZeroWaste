@@ -665,6 +665,21 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/**
+ * C1-smooth trapezoidal velocity profile for one continuous drive across Acts II-B -> IV:
+ * smooth launch, steady cruise speed through the camera pull-out, and soft arrival deceleration.
+ */
+function smoothDriveProgress(u: number): number {
+  const x = clamp01(u);
+  const a = 0.16;
+  const b = 0.1;
+  const v = 1 / (1 - 0.5 * (a + b));
+  if (x <= a) return (v * x * x) / (2 * a);
+  if (x <= 1 - b) return v * (a * 0.5 + (x - a));
+  const r = 1 - x;
+  return 1 - (v * r * r) / (2 * b);
+}
+
 interface IntroStateSample {
   act: HeroStoryAct;
   stepLabel?: string;
@@ -993,11 +1008,11 @@ export class HeroMapEngine {
       };
     }
 
+    const driveProgress = smoothDriveProgress((t - 2.5) / 4.5);
+
     if (t < 3.7) {
       // Act II-B: Van accelerates away along the street and exits the tight 3D shot
-      const depFrac = clamp01((t - 2.5) / 1.2);
-      const easedDep = depFrac * depFrac * (1.8 - 0.8 * depFrac);
-      const roadProg = easedDep * 0.28;
+      const roadProg = driveProgress;
       const vanSample = sampleRoadAtFraction(activePath, roadProg).sample;
       const remKm = Math.max(0, corridor.totalKm * (1 - roadProg));
       return {
@@ -1025,12 +1040,15 @@ export class HeroMapEngine {
     }
 
     if (t < 5.4) {
-      // Act III: Fast, fluid 1.7s camera pull-out from 3D maquette to full 2D network
+      // Act III: Fast, fluid 1.7s camera pull-out while vehicle maintains steady cruise speed
       const pullFrac = clamp01((t - 3.7) / 1.7);
       const camWeight = 1 - easeInOutQuart(pullFrac);
-      const roadProg = 0.28 + easeOutCubic(pullFrac) * 0.44;
+      const roadProg = driveProgress;
       const vanSample = sampleRoadAtFraction(activePath, roadProg).sample;
-      const departAnchor = sampleRoadAtFraction(activePath, 0.28).sample;
+      const departAnchor = sampleRoadAtFraction(
+        activePath,
+        smoothDriveProgress((3.7 - 2.5) / 4.5),
+      ).sample;
       const remKm = Math.max(0, corridor.totalKm * (1 - roadProg));
       const focusStartX = lerp(bistroPt.x, departAnchor.x, 0.16);
       const focusStartY = lerp(bistroPt.y, departAnchor.y, 0.16);
@@ -1057,9 +1075,8 @@ export class HeroMapEngine {
       };
     }
 
-    // Act IV: Final transit & Forest Green arrival in flat 2D city view
-    const finalFrac = clamp01((t - 5.4) / 1.6);
-    const roadProg = t < 7.0 ? 0.72 + finalFrac * 0.28 : 1;
+    // Act IV: Continuous cruise straight into Forest Green arrival in flat 2D city view
+    const roadProg = t < 7.0 ? driveProgress : 1;
     const arriveSample = sampleRoadAtFraction(activePath, roadProg).sample;
     const isArrived = t >= 7.0;
     const remKm = Math.max(0, corridor.totalKm * (1 - roadProg));
