@@ -1,0 +1,55 @@
+:root {
+  /* Core Oxblood & Parchment Identity */
+  --zw-canvas: #F0EBE3;
+  --zw-surface: #FAF7F2;
+  --zw-surface-muted: #D8D1C6;
+  --zw-ink: #2C2425;
+  --zw-ink-muted: #675759;
+  --zw-oxblood: #702D3D;
+  --zw-oxblood-hover: #592330;
+  --zw-dusty-rose: #C4A4AA;
+  --zw-rose-wash: #E8D9DC;
+  --zw-border: #CFC4BB;
+  --zw-border-strong: #B5A79C;
+
+  /* Semantic State Pairs */
+  --zw-success-fg: #205638;
+  --zw-success-bg: #E2F0E4;
+  --zw-success-border: #B8D8BD;
+
+  --zw-review-fg: #79500D;
+  --zw-review-bg: #F8EDD4;
+  --zw-review-border: #E5CD96;
+
+  --zw-error-fg: #9B302B;
+  --zw-error-bg: #FAE6E3;
+  --zw-error-border: #E5B9B4;
+
+  --zw-info-fg: #28566D;
+  --zw-info-bg: #E4EFF4;
+  --zw-info-border: #B7D1DD;
+
+  --zw-neutral-fg: #675759;
+  --zw-neutral-bg: #E8E1D8;
+  --zw-neutral-border: #CFC4BB;
+
+  /* Typography */
+  --zw-font-serif: 'Source Serif 4', Georgia, Cambria, serif;
+  --zw-font-sans: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --zw-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii */
+  --zw-radius-control: 8px;
+  --zw-radius-card: 12px;
+  --zw-radius-panel: 20px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Tonal Elevation Shadows (minimal, warm espresso tint) */
+  --zw-shadow-subtle: 0 1px 2px rgba(44, 36, 37, 0.05);
+  --zw-shadow-popover: 0 10px 28px -6px rgba(44, 36, 37, 0.12), 0 2px 6px rgba(44, 36, 37, 0.05);
+  --zw-shadow-modal: 0 24px 48px -12px rgba(44, 36, 37, 0.18), 0 4px 12px rgba(44, 36, 37, 0.06);
+}

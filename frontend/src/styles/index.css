@@ -1,0 +1,138 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme {
+  --color-canvas: var(--zw-canvas);
+  --color-surface: var(--zw-surface);
+  --color-surface-muted: var(--zw-surface-muted);
+  --color-ink: var(--zw-ink);
+  --color-ink-muted: var(--zw-ink-muted);
+  --color-oxblood: var(--zw-oxblood);
+  --color-oxblood-hover: var(--zw-oxblood-hover);
+  --color-dusty-rose: var(--zw-dusty-rose);
+  --color-rose-wash: var(--zw-rose-wash);
+  --color-border: var(--zw-border);
+
+  --color-success-fg: var(--zw-success-fg);
+  --color-success-bg: var(--zw-success-bg);
+  --color-review-fg: var(--zw-review-fg);
+  --color-review-bg: var(--zw-review-bg);
+  --color-error-fg: var(--zw-error-fg);
+  --color-error-bg: var(--zw-error-bg);
+  --color-info-fg: var(--zw-info-fg);
+  --color-info-bg: var(--zw-info-bg);
+  --color-neutral-fg: var(--zw-neutral-fg);
+  --color-neutral-bg: var(--zw-neutral-bg);
+
+  --font-serif: var(--zw-font-serif);
+  --font-sans: var(--zw-font-sans);
+  --font-mono: var(--zw-font-mono);
+
+  --radius-control: var(--zw-radius-control);
+  --radius-card: var(--zw-radius-card);
+  --radius-panel: var(--zw-radius-panel);
+}
+
+@layer base {
+  html {
+    background-color: var(--zw-canvas);
+    color: var(--zw-ink);
+    font-family: var(--zw-font-sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: rgba(112, 45, 61, 0.12);
+    accent-color: var(--zw-oxblood);
+    caret-color: var(--zw-oxblood);
+  }
+
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--zw-canvas);
+    color: var(--zw-ink);
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: var(--zw-rose-wash);
+    color: var(--zw-ink);
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+    scroll-margin-top: 84px;
+  }
+
+  /* Custom subtle scrollbar aligned to parchment/limestone */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--zw-canvas);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--zw-border);
+    border-radius: 999px;
+    border: 2px solid var(--zw-canvas);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--zw-ink-muted);
+  }
+
+  /* Accessible visible focus ring */
+  :focus-visible {
+    outline: 2px solid var(--zw-oxblood);
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  select {
+    background-color: var(--zw-surface);
+    color: var(--zw-ink);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  background-color: var(--zw-oxblood);
+  color: var(--zw-surface);
+  padding: 10px 16px;
+  border-radius: var(--zw-radius-control);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  transition: top 160ms var(--ease-out);
+}
+
+.skip-link:focus {
+  top: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
