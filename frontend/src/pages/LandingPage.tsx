@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import NumberFlow from '@number-flow/react';
 import {
@@ -9,7 +9,11 @@ import {
   ShieldCheck,
   Truck,
 } from 'lucide-react';
-import { LivingRedistributionNetwork } from '@/components/graphics/LivingRedistributionNetwork';
+import { HeroMapRedistribution } from '@/components/graphics/HeroMapRedistribution';
+import {
+  type DispatchStateSnapshot,
+  MAP_CORRIDORS,
+} from '@/components/graphics/heroMapEngine';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { Wordmark } from '@/components/layout/Wordmark';
 import { AllocationNetworkViz } from '@/components/visualization/AllocationNetworkViz';
@@ -60,9 +64,29 @@ const STORAGE_WINDOWS = [
   },
 ] as const;
 
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return true;
+    return window.matchMedia('(min-width: 768px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = () => setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isDesktop;
+}
+
 export function LandingPage() {
   useLiveExpiryMonitor();
+  const isDesktop = useIsDesktop();
   const [heroPaused, setHeroPaused] = useState(false);
+  const [selectedRouteIndex, setSelectedRouteIndex] = useState<number | null>(null);
+  const [dispatchSnap, setDispatchSnap] = useState<DispatchStateSnapshot | null>(null);
   const [selectedStorageId, setSelectedStorageId] = useState<(typeof STORAGE_WINDOWS)[number]['id']>('hot');
   const [selectedStageIdx, setSelectedStageIdx] = useState(3);
   const [selectedExceptionIdx, setSelectedExceptionIdx] = useState<number | null>(null);
@@ -88,22 +112,30 @@ export function LandingPage() {
       <SiteHeader />
 
       <main id="main-content">
-        {/* HERO — Integrated editorial typography + Living Redistribution Network */}
+        {/* HERO — Integrated editorial typography + Parchment Map Redistribution */}
         <section className="relative overflow-hidden border-b border-[var(--zw-border)]">
-          <LivingRedistributionNetwork
-            layoutVariant="hero"
-            paused={heroPaused}
-            className="absolute inset-0 h-full w-full"
-          />
+          {/* Desktop full-bleed map entering zone (mounted only at md+ so one engine runs) */}
+          {isDesktop && (
+            <div className="absolute inset-0 z-0">
+              <HeroMapRedistribution
+                paused={heroPaused}
+                anchorMode="right"
+                selectedRouteIndex={selectedRouteIndex}
+                onDispatchChange={setDispatchSnap}
+                onSelectRoute={setSelectedRouteIndex}
+                className="h-full w-full"
+              />
+            </div>
+          )}
 
-          {/* Protective parchment reading zone on left; reveals full network across right */}
+          {/* Seamless parchment fade protecting left editorial typography without washing out the right map */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(240,235,227,0.96)_0%,rgba(240,235,227,0.90)_38%,rgba(240,235,227,0.34)_68%,rgba(240,235,227,0.06)_100%)] max-md:bg-[linear-gradient(180deg,rgba(240,235,227,0.97)_0%,rgba(240,235,227,0.92)_54%,rgba(240,235,227,0.45)_100%)]"
+            className="hidden md:block pointer-events-none absolute inset-y-0 left-0 z-[1] w-[48%] bg-[linear-gradient(90deg,rgba(240,235,227,1)_0%,rgba(240,235,227,0.96)_60%,rgba(240,235,227,0.52)_84%,rgba(240,235,227,0)_100%)]"
           />
 
-          <div className="relative mx-auto grid min-h-[600px] lg:min-h-[680px] max-w-[1440px] grid-cols-1 lg:grid-cols-12 items-center px-4 py-14 sm:px-6 sm:py-20 lg:px-10">
-            <div className="lg:col-span-6 xl:col-span-5 space-y-6">
+          <div className="pointer-events-none relative z-10 mx-auto grid md:min-h-[620px] lg:min-h-[680px] max-w-[1440px] grid-cols-1 md:grid-cols-12 items-center px-4 pt-12 pb-8 sm:px-6 md:py-16 lg:px-10">
+            <div className="pointer-events-auto md:col-span-6 lg:col-span-5 space-y-6">
               <h1 className="font-serif text-[clamp(42px,6.2vw,82px)] font-semibold leading-[1.04] tracking-[-0.028em] text-[var(--zw-ink)]">
                 Surplus has somewhere to go.
               </h1>
@@ -133,28 +165,101 @@ export function LandingPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-6 xl:col-span-7 flex min-h-[210px] lg:min-h-[420px] items-end justify-end">
-              <div className="flex items-center gap-2.5 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)]/92 px-3 py-1.5 text-[12px] text-[var(--zw-ink-muted)]">
-                <span>Illustrative redistribution network</span>
-                <span aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  onClick={() => setHeroPaused((p) => !p)}
-                  aria-pressed={heroPaused}
-                  className="inline-flex items-center gap-1 font-medium text-[var(--zw-oxblood)] hover:underline cursor-pointer"
-                >
-                  {heroPaused ? (
-                    <>
-                      <Play className="h-3 w-3" aria-hidden="true" />
-                      Resume motion
-                    </>
-                  ) : (
-                    <>
-                      <Pause className="h-3 w-3" aria-hidden="true" />
-                      Pause motion
-                    </>
-                  )}
-                </button>
+            {/* Mobile framed map view (mounted only below md) */}
+            {!isDesktop && (
+              <div className="pointer-events-auto mt-8">
+                <HeroMapRedistribution
+                  paused={heroPaused}
+                  anchorMode="center"
+                  selectedRouteIndex={selectedRouteIndex}
+                  onDispatchChange={setDispatchSnap}
+                  onSelectRoute={setSelectedRouteIndex}
+                  className="h-[320px] w-full rounded-[var(--zw-radius-card)] border border-[var(--zw-border)]"
+                />
+              </div>
+            )}
+
+            {/* Live animated dispatch state & motion control */}
+            <div className="mt-4 md:mt-0 md:col-span-6 lg:col-span-7 flex md:min-h-[440px] items-end justify-end">
+              <div className="pointer-events-auto w-full md:w-auto rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)]/95 px-3.5 py-2.5 text-[12px] text-[var(--zw-ink-muted)] shadow-[var(--zw-shadow-subtle)] space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                        dispatchSnap?.phase === 'arrived'
+                          ? 'bg-[var(--zw-success-fg)]'
+                          : 'bg-[var(--zw-oxblood)]'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[var(--zw-ink)] truncate">
+                        {dispatchSnap
+                          ? `${dispatchSnap.donor.shortLabel} → ${dispatchSnap.needZone.shortLabel} · ${dispatchSnap.corridor.servingsLabel}`
+                          : 'Central Bistro → East Ridge Zone · 45 servings'}
+                      </div>
+                      <div className="text-[11px] tabular-nums text-[var(--zw-ink-muted)]">
+                        {dispatchSnap?.phaseLabel ?? 'Courier navigating streets'}
+                        {dispatchSnap?.remainingKmLabel ? ` · ${dispatchSnap.remainingKmLabel}` : ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1" role="group" aria-label="Select simulated dispatch route">
+                      {MAP_CORRIDORS.map((c, idx) => {
+                        const active = (dispatchSnap?.routeIndex ?? 0) === idx;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => setSelectedRouteIndex(idx)}
+                            aria-label={`Show route ${idx + 1}: ${c.itemLabel}`}
+                            aria-pressed={active}
+                            className={`h-5 w-5 rounded-full text-[10px] font-semibold tabular-nums transition-colors duration-150 cursor-pointer ${
+                              active
+                                ? 'bg-[var(--zw-oxblood)] text-[var(--zw-surface)]'
+                                : 'bg-[var(--zw-canvas)] text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)]'
+                            }`}
+                          >
+                            {idx + 1}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span aria-hidden="true" className="text-[var(--zw-border-strong)]">|</span>
+                    <button
+                      type="button"
+                      onClick={() => setHeroPaused((p) => !p)}
+                      aria-pressed={heroPaused}
+                      className="inline-flex items-center gap-1 font-medium text-[var(--zw-oxblood)] hover:underline cursor-pointer"
+                    >
+                      {heroPaused ? (
+                        <>
+                          <Play className="h-3 w-3" aria-hidden="true" />
+                          Resume
+                        </>
+                      ) : (
+                        <>
+                          <Pause className="h-3 w-3" aria-hidden="true" />
+                          Pause
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Live street route progress hairline */}
+                <div className="h-[2px] w-full overflow-hidden rounded-full bg-[var(--zw-surface-muted)]/80">
+                  <div
+                    style={{ width: `${Math.round((dispatchSnap?.progress ?? 0.22) * 100)}%` }}
+                    className={`h-full transition-[width] duration-150 ${
+                      dispatchSnap?.phase === 'arrived'
+                        ? 'bg-[var(--zw-success-fg)]'
+                        : 'bg-[var(--zw-oxblood)]'
+                    }`}
+                  />
+                </div>
               </div>
             </div>
           </div>
