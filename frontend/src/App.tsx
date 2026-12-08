@@ -1,0 +1,86 @@
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { Toaster } from 'sonner';
+import { Button } from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/EmptyState';
+import { LandingPage } from '@/pages/LandingPage';
+
+const DonorDashboardPage = lazy(() =>
+  import('@/pages/DonorDashboardPage').then((m) => ({ default: m.DonorDashboardPage })),
+);
+const NgoDashboardPage = lazy(() =>
+  import('@/pages/NgoDashboardPage').then((m) => ({ default: m.NgoDashboardPage })),
+);
+const IntelligencePage = lazy(() =>
+  import('@/pages/IntelligencePage').then((m) => ({ default: m.IntelligencePage })),
+);
+const NetworkLabPage = lazy(() =>
+  import('@/pages/NetworkLabPage').then((m) => ({ default: m.NetworkLabPage })),
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="min-h-screen bg-[var(--zw-canvas)] px-6 py-12">
+      <div className="mx-auto max-w-[1440px] space-y-4">
+        <Skeleton className="h-10 w-64" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Skeleton className="h-32" />
+          <Skeleton className="h-32" />
+          <Skeleton className="h-32" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NotFoundPage() {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--zw-canvas)] px-4 text-center">
+      <h1 className="font-serif text-[40px] font-semibold text-[var(--zw-ink)]">
+        Route not found
+      </h1>
+      <p className="mt-2 max-w-md text-[15px] text-[var(--zw-ink-muted)]">
+        The requested ZeroWaste route does not exist. Return to the redistribution network overview or open a role portal.
+      </p>
+      <div className="mt-6 flex gap-3">
+        <Link to="/">
+          <Button variant="primary">Return home</Button>
+        </Link>
+        <Link to="/ngo">
+          <Button variant="secondary">Open NGO feed</Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <Toaster
+        position="bottom-right"
+        richColors
+        toastOptions={{
+          style: {
+            background: '#FAF7F2',
+            color: '#2C2425',
+            border: '1px solid #CFC4BB',
+            fontFamily: 'Manrope, system-ui, sans-serif',
+          },
+        }}
+      />
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/donor" element={<DonorDashboardPage />} />
+          <Route path="/ngo" element={<NgoDashboardPage />} />
+          <Route path="/intelligence" element={<IntelligencePage />} />
+          <Route path="/network-lab" element={<NetworkLabPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  );
+}
+
+export default App;

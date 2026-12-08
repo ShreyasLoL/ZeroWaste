@@ -1,0 +1,931 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import NumberFlow from '@number-flow/react';
+import { clsx } from 'clsx';
+import {
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  Search,
+  ShieldAlert,
+  Truck,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { AppShell } from '@/components/layout/AppShell';
+import {
+  AllocationStatusBadge,
+  Badge,
+  DonationStatusBadge,
+} from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
+import { DemoBanner, EmptyState } from '@/components/ui/EmptyState';
+import { LifecycleTimeline } from '@/components/ui/LifecycleTimeline';
+import { Panel } from '@/components/ui/Panel';
+import { Tabs } from '@/components/ui/Tabs';
+import { ScreeningPanel } from '@/features/donations/ScreeningPanel';
+import { CompatibilityPanel } from '@/features/matching/CompatibilityPanel';
+import { CollectionVerificationDialog } from '@/features/pickups/CollectionVerificationDialog';
+import { usePlatformStore } from '@/hooks/usePlatformStore';
+import {
+  ALLERGEN_LABELS,
+  CATEGORY_LABELS,
+  DIETARY_LABELS,
+  formatDateTime,
+  formatQuantity,
+  formatRemainingDuration,
+  formatTimeWindow,
+  STORAGE_LABELS,
+  toDatetimeLocalValue,
+  VEHICLE_LABELS,
+} from '@/lib/format';
+import { computeNgoUsedServings, validateAllocationRequest } from '@/lib/lifecycle';
+import { computeRecommendationsForNgo } from '@/lib/matching';
+import type {
+  Allocation,
+  DonationCategory,
+  Pickup,
+  VehicleType,
+} from '@/types/domain';
+
+export function NgoDashboardPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const {
+    organizations,
+    donations,
+    allocations,
+    pickups,
+    statusEvents,
+    activeNgoId,
+    reserveAllocation,
+    schedulePickup,
+    completeCollection,
+    markPickupUnsuccessful,
+    recordDistribution,
+    completeAllocation,
+  } = usePlatformStore();
+
+  const activeNgo =
+    organizations.find((o) => o.id === activeNgoId && o.role === 'ngo') ??
+    organizations.find((o) => o.role === 'ngo')!;
+
+  const tab = searchParams.get('tab') ?? 'feed';
+  const setTab = (next: string) => {
+    const p = new URLSearchParams(searchParams);
+    p.set('tab', next);
+    setSearchParams(p, { replace: true });
+  };
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<DonationCategory | 'all'>('all');
+  const [selectedDonationId, setSelectedDonationId] = useState<string | null>(null);
+  const [reserveServingsInput, setReserveServingsInput] = useState('30');
+  const [reserveNotes, setReserveNotes] = useState('');
+  const [reserveError, setReserveError] = useState<string | null>(null);
+  const [reserving, setReserving] = useState(false);
+
+  // Pickup scheduling state
+  const [scheduleTarget, setScheduleTarget] = useState<Allocation | null>(null);
+  const [pickupTime, setPickupTime] = useState('');
+  const [vehicleType, setVehicleType] = useState<VehicleType>(
+    activeNgo.hasColdChainTransport ? 'insulated_van' : 'sedan_totes',
+  );
+  const [courierName, setCourierName] = useState('Ananya Menon');
+  const [containersCount, setContainersCount] = useState('2');
+
+  // Collection & Distribution dialogs
+  const [verifyPickupTarget, setVerifyPickupTarget] = useState<{
+    pickup: Pickup;
+    title: string;
+    servings: number;
+  } | null>(null);
+  const [unsuccessfulTarget, setUnsuccessfulTarget] = useState<Pickup | null>(null);
+  const [unsuccessfulReason, setUnsuccessfulReason] = useState('');
+  const [distributeTarget, setDistributeTarget] = useState<Allocation | null>(null);
+  const [distributedServingsInput, setDistributedServingsInput] = useState('');
+  const [distributionNotes, setDistributionNotes] = useState('');
+
+  const ngoCapacityMax = activeNgo.dailyCapacityServings ?? 150;
+  const ngoUsedServings = useMemo(
+    () => computeNgoUsedServings(activeNgo.id, allocations),
+    [activeNgo.id, allocations],
+  );
+  const ngoRemainingCapacity = Math.max(0, ngoCapacityMax - ngoUsedServings);
+
+  const recommendations = useMemo(
+    () => computeRecommendationsForNgo(activeNgo, donations, organizations, allocations),
+    [activeNgo, donations, organizations, allocations],
+  );
+
+  const filteredRecommendations = useMemo(() => {
+    return recommendations.filter((rec) => {
+      const don = donations.find((d) => d.id === rec.donationId);
+      if (!don) return false;
+      if (categoryFilter !== 'all' && don.category !== categoryFilter) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const donor = organizations.find((o) => o.id === don.donorId);
+        if (
+          !don.title.toLowerCase().includes(q) &&
+          !(donor?.name.toLowerCase().includes(q) ?? false)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [recommendations, donations, organizations, categoryFilter, searchQuery]);
+
+  const selectedRec =
+    filteredRecommendations.find((r) => r.donationId === selectedDonationId) ??
+    filteredRecommendations[0] ??
+    null;
+  const selectedDonation = selectedRec
+    ? donations.find((d) => d.id === selectedRec.donationId) ?? null
+    : null;
+  const selectedDonor = selectedDonation
+    ? organizations.find((o) => o.id === selectedDonation.donorId)
+    : undefined;
+
+  useEffect(() => {
+    if (selectedRec && selectedDonation) {
+      const suggested = Math.max(
+        1,
+        Math.min(
+          selectedRec.recommendedServings || selectedDonation.remainingServings,
+          selectedDonation.remainingServings,
+          Math.max(1, ngoRemainingCapacity),
+        ),
+      );
+      setReserveServingsInput(String(suggested));
+      setReserveError(null);
+    }
+  }, [selectedRec?.donationId]);
+
+  const myAllocations = useMemo(
+    () =>
+      allocations
+        .filter((a) => a.ngoId === activeNgo.id)
+        .sort((a, b) => new Date(b.reservedAt).getTime() - new Date(a.reservedAt).getTime()),
+    [allocations, activeNgo.id],
+  );
+
+  const activeAllocations = useMemo(
+    () =>
+      myAllocations.filter((a) =>
+        ['reserved', 'pickup_scheduled', 'collected', 'distributed'].includes(a.status),
+      ),
+    [myAllocations],
+  );
+
+  const historyAllocations = useMemo(
+    () =>
+      myAllocations.filter((a) =>
+        ['completed', 'cancelled', 'pickup_unsuccessful'].includes(a.status),
+      ),
+    [myAllocations],
+  );
+
+  const handleReserve = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDonation) return;
+
+    const requested = Number(reserveServingsInput);
+    const check = validateAllocationRequest(
+      selectedDonation,
+      activeNgo,
+      requested,
+      allocations,
+    );
+    if (!check.valid) {
+      setReserveError(check.error ?? 'Invalid allocation quantity.');
+      return;
+    }
+
+    setReserveError(null);
+    setReserving(true);
+    try {
+      await reserveAllocation({
+        donationId: selectedDonation.id,
+        ngoId: activeNgo.id,
+        requestedServings: requested,
+        notes: reserveNotes,
+      });
+      setReserveNotes('');
+      toast.success(`Reserved ${requested} servings from "${selectedDonation.title}"`, {
+        action: {
+          label: 'Schedule pickup',
+          onClick: () => setTab('pickups'),
+        },
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to reserve allocation.';
+      setReserveError(msg);
+      toast.error(msg);
+    } finally {
+      setReserving(false);
+    }
+  };
+
+  const openScheduleModal = (alc: Allocation) => {
+    const don = donations.find((d) => d.id === alc.donationId);
+    const defaultTime = don
+      ? new Date(
+          Math.max(
+            Date.now() + 25 * 60_000,
+            new Date(don.pickupWindowStart).getTime() + 15 * 60_000,
+          ),
+        ).toISOString()
+      : new Date(Date.now() + 30 * 60_000).toISOString();
+    setPickupTime(toDatetimeLocalValue(defaultTime));
+    setScheduleTarget(alc);
+  };
+
+  return (
+    <AppShell workspaceRole="ngo">
+      <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+        <DemoBanner contextLabel="Compatibility rankings use deterministic weighted factors on local session data. Future FastAPI integration will supply real-time routing and optimization." />
+
+        {/* NGO Profile & Capacity Strip */}
+        <div className="grid gap-4 lg:grid-cols-12 items-stretch">
+          <Panel surface="paper" padding="md" className="lg:col-span-7 flex flex-col justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h1 className="font-serif text-[30px] font-semibold leading-tight text-[var(--zw-ink)]">
+                  {activeNgo.name}
+                </h1>
+                <p className="mt-0.5 text-[13.5px] text-[var(--zw-ink-muted)]">
+                  {activeNgo.institutionType} · {activeNgo.neighborhood} · Operating {activeNgo.operatingWindowLabel}
+                </p>
+              </div>
+              <Badge tone={activeNgo.hasColdChainTransport ? 'success' : 'neutral'}>
+                {activeNgo.hasColdChainTransport ? 'Cold-chain equipped' : 'Ambient transport'}
+              </Badge>
+            </div>
+            <div className="flex flex-wrap gap-1.5 text-[12px]">
+              {(activeNgo.dietaryCapabilities ?? []).map((tag) => (
+                <Badge key={tag} tone="oxblood">
+                  {DIETARY_LABELS[tag]}
+                </Badge>
+              ))}
+              {(activeNgo.avoidedAllergens ?? []).map((al) => (
+                <Badge key={al} tone="review">
+                  Avoids {ALLERGEN_LABELS[al]}
+                </Badge>
+              ))}
+            </div>
+          </Panel>
+
+          <div className="lg:col-span-5 grid grid-cols-3 gap-3">
+            <Panel surface="paper" padding="md">
+              <div className="text-[12px] text-[var(--zw-ink-muted)]">Open matches</div>
+              <div className="mt-1 font-serif text-[30px] font-semibold tabular-nums text-[var(--zw-ink)]">
+                <NumberFlow value={recommendations.length} />
+              </div>
+            </Panel>
+            <Panel surface="paper" padding="md">
+              <div className="text-[12px] text-[var(--zw-ink-muted)]">Capacity open</div>
+              <div className="mt-1 font-serif text-[30px] font-semibold tabular-nums text-[var(--zw-oxblood)]">
+                <NumberFlow value={ngoRemainingCapacity} />
+              </div>
+              <div className="text-[11px] tabular-nums text-[var(--zw-ink-muted)]">
+                of {ngoCapacityMax} daily
+              </div>
+            </Panel>
+            <Panel surface="paper" padding="md">
+              <div className="text-[12px] text-[var(--zw-ink-muted)]">Active pickups</div>
+              <div className="mt-1 font-serif text-[30px] font-semibold tabular-nums text-[var(--zw-ink)]">
+                <NumberFlow value={activeAllocations.length} />
+              </div>
+            </Panel>
+          </div>
+        </div>
+
+        {/* Workspace Navigation Tabs */}
+        <Tabs
+          value={tab}
+          onValueChange={setTab}
+          options={[
+            { value: 'feed', label: 'Recommended feed', count: recommendations.length },
+            { value: 'pickups', label: 'My allocations & pickups', count: activeAllocations.length },
+            { value: 'history', label: 'Distribution history', count: historyAllocations.length },
+          ]}
+        />
+
+        {/* TAB 1: Recommended Feed */}
+        {tab === 'feed' && (
+          <div className="grid gap-5 lg:grid-cols-12 items-start">
+            <div className="lg:col-span-6 space-y-3.5">
+              <div className="flex flex-wrap gap-2.5">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--zw-ink-muted)]" aria-hidden="true" />
+                  <input
+                    type="search"
+                    aria-label="Search available donations"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search food or donor kitchen…"
+                    className="h-10 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] pl-9 pr-3 text-[13.5px]"
+                  />
+                </div>
+                <select
+                  aria-label="Filter by food category"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value as DonationCategory | 'all')}
+                  className="h-10 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 text-[13.5px]"
+                >
+                  <option value="all">All categories</option>
+                  {(Object.keys(CATEGORY_LABELS) as DonationCategory[]).map((cat) => (
+                    <option key={cat} value={cat}>
+                      {CATEGORY_LABELS[cat]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {filteredRecommendations.length === 0 ? (
+                <EmptyState
+                  title="No matching eligible donations"
+                  description="All currently eligible donations may already be allocated, or try clearing your category filter."
+                />
+              ) : (
+                <div className="space-y-2.5">
+                  {filteredRecommendations.map((rec) => {
+                    const don = donations.find((d) => d.id === rec.donationId);
+                    if (!don) return null;
+                    const donor = organizations.find((o) => o.id === don.donorId);
+                    const timeInfo = formatRemainingDuration(don.expiresAt);
+                    const selected = selectedDonation?.id === don.id;
+
+                    return (
+                      <button
+                        key={don.id}
+                        type="button"
+                        onClick={() => setSelectedDonationId(don.id)}
+                        className={clsx(
+                          'w-full text-left rounded-[var(--zw-radius-card)] border p-4 transition-[background-color,border-color] duration-150 cursor-pointer space-y-2.5',
+                          selected
+                            ? 'border-[var(--zw-oxblood)] bg-[var(--zw-surface)] ring-1 ring-[var(--zw-oxblood)]/25'
+                            : 'border-[var(--zw-border)] bg-[var(--zw-surface)]/80 hover:bg-[var(--zw-surface)]',
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <h3 className="text-[15.5px] font-semibold text-[var(--zw-ink)] truncate">
+                              {don.title}
+                            </h3>
+                            <p className="text-[12.5px] text-[var(--zw-ink-muted)]">
+                              {donor?.name} · {rec.schematicDistanceKm.toFixed(1)} km (~{rec.estimatedTransitMinutes} min)
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <div className="font-serif text-[22px] font-semibold leading-none tabular-nums text-[var(--zw-oxblood)]">
+                              {rec.compatibilityIndex}%
+                            </div>
+                            <div className="text-[10.5px] text-[var(--zw-ink-muted)]">fit index</div>
+                          </div>
+                        </div>
+
+                        <p className="text-[12.5px] text-[var(--zw-ink)]">{rec.summaryReason}</p>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] pt-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge tone="oxblood">
+                              {don.remainingServings} / {don.totalServings} servings open
+                            </Badge>
+                            {don.allergens.length > 0 && (
+                              <Badge tone="review" icon={<ShieldAlert className="h-3 w-3" />}>
+                                {don.allergens.map((a) => ALLERGEN_LABELS[a]).join(', ')}
+                              </Badge>
+                            )}
+                          </div>
+                          <span
+                            className={clsx(
+                              'inline-flex items-center gap-1 tabular-nums',
+                              timeInfo.isUrgent
+                                ? 'font-semibold text-[var(--zw-error-fg)]'
+                                : 'text-[var(--zw-ink-muted)]',
+                            )}
+                          >
+                            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                            {timeInfo.label}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Right Contextual Inspector: Explainability + Reservation */}
+            <div className="lg:col-span-6">
+              {selectedDonation && selectedRec ? (
+                <Panel surface="paper" padding="lg" className="space-y-5 sticky top-20">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--zw-border)] pb-4">
+                    <div>
+                      <h2 className="font-serif text-[22px] font-semibold leading-snug text-[var(--zw-ink)]">
+                        {selectedDonation.title}
+                      </h2>
+                      <p className="mt-1 flex items-center gap-1.5 text-[13px] text-[var(--zw-ink-muted)]">
+                        <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        {selectedDonor?.name} · {selectedDonation.locationLabel}
+                      </p>
+                    </div>
+                    <DonationStatusBadge status={selectedDonation.status} />
+                  </div>
+
+                  {/* Operational facts */}
+                  <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[12.5px]">
+                    <div className="rounded-[var(--zw-radius-control)] bg-[var(--zw-canvas)]/70 p-2.5">
+                      <dt className="text-[var(--zw-ink-muted)]">Open quantity</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums">
+                        {selectedDonation.remainingServings} servings ({formatQuantity(selectedDonation.quantityValue, selectedDonation.quantityUnit)})
+                      </dd>
+                    </div>
+                    <div className="rounded-[var(--zw-radius-control)] bg-[var(--zw-canvas)]/70 p-2.5">
+                      <dt className="text-[var(--zw-ink-muted)]">Storage</dt>
+                      <dd className="mt-0.5 font-medium">{STORAGE_LABELS[selectedDonation.storageCondition]}</dd>
+                    </div>
+                    <div className="rounded-[var(--zw-radius-control)] bg-[var(--zw-canvas)]/70 p-2.5 col-span-2 sm:col-span-1">
+                      <dt className="text-[var(--zw-ink-muted)]">Pickup window</dt>
+                      <dd className="mt-0.5 font-medium tabular-nums">
+                        {formatTimeWindow(selectedDonation.pickupWindowStart, selectedDonation.pickupWindowEnd)}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {/* Reserve allocation form */}
+                  <form
+                    onSubmit={handleReserve}
+                    className="rounded-[var(--zw-radius-card)] border border-[var(--zw-oxblood)]/35 bg-[var(--zw-rose-wash)]/35 p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[14px] font-semibold text-[var(--zw-ink)]">
+                        Reserve allocation
+                      </span>
+                      <span className="text-[12px] tabular-nums text-[var(--zw-ink-muted)]">
+                        Max allowable: {Math.min(selectedDonation.remainingServings, ngoRemainingCapacity)} servings
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label htmlFor="reserve-servings" className="sr-only">
+                        Servings to reserve
+                      </label>
+                      <input
+                        id="reserve-servings"
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={reserveServingsInput}
+                        onChange={(e) => {
+                          setReserveServingsInput(e.target.value);
+                          setReserveError(null);
+                        }}
+                        className="h-10 w-28 rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 text-[14px] font-semibold tabular-nums"
+                      />
+                      {[
+                        { label: 'Half open', val: Math.max(1, Math.floor(selectedDonation.remainingServings / 2)) },
+                        { label: 'Max fit', val: Math.max(1, Math.min(selectedDonation.remainingServings, ngoRemainingCapacity)) },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            setReserveServingsInput(String(preset.val));
+                            setReserveError(null);
+                          }}
+                          className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--zw-ink)] hover:border-[var(--zw-oxblood)] cursor-pointer"
+                        >
+                          {preset.label} ({preset.val})
+                        </button>
+                      ))}
+                    </div>
+
+                    <input
+                      type="text"
+                      aria-label="Allocation note (optional)"
+                      value={reserveNotes}
+                      onChange={(e) => setReserveNotes(e.target.value)}
+                      placeholder="Optional kitchen dispatch note…"
+                      className="h-9 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 text-[13px]"
+                    />
+
+                    {reserveError && (
+                      <p role="alert" className="text-[12.5px] font-medium text-[var(--zw-error-fg)]">
+                        {reserveError}
+                      </p>
+                    )}
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      loading={reserving}
+                      disabled={ngoRemainingCapacity === 0}
+                    >
+                      Accept &amp; reserve servings
+                    </Button>
+                  </form>
+
+                  {/* 7-factor Compatibility Panel */}
+                  <CompatibilityPanel recommendation={selectedRec} />
+
+                  {/* Screening details */}
+                  <ScreeningPanel screening={selectedDonation.screening} compact />
+                </Panel>
+              ) : (
+                <EmptyState
+                  title="No donation selected"
+                  description="Pick a compatible surplus batch on the left to inspect its factor breakdown and reserve servings."
+                />
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2 & 3: Active Pickups / History */}
+        {(tab === 'pickups' || tab === 'history') && (
+          <div className="space-y-4">
+            {(tab === 'pickups' ? activeAllocations : historyAllocations).length === 0 ? (
+              <EmptyState
+                title={tab === 'pickups' ? 'No active allocations' : 'No completed distributions yet'}
+                description={
+                  tab === 'pickups'
+                    ? 'Reserve servings from the Recommended feed tab to coordinate a pickup.'
+                    : 'Completed and cancelled allocations for this NGO will appear here.'
+                }
+                action={
+                  tab === 'pickups' ? (
+                    <Button variant="primary" size="sm" onClick={() => setTab('feed')}>
+                      Browse recommended feed
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {(tab === 'pickups' ? activeAllocations : historyAllocations).map((alc) => {
+                  const don = donations.find((d) => d.id === alc.donationId);
+                  const donor = don ? organizations.find((o) => o.id === don.donorId) : undefined;
+                  const pickup = pickups.find((p) => p.allocationId === alc.id);
+                  const events = statusEvents.filter((e) => e.donationId === alc.donationId);
+
+                  return (
+                    <Panel key={alc.id} surface="paper" padding="lg" className="space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--zw-border)] pb-3">
+                        <div>
+                          <h3 className="font-serif text-[20px] font-semibold text-[var(--zw-ink)]">
+                            {don?.title ?? alc.donationId}
+                          </h3>
+                          <p className="text-[13px] text-[var(--zw-ink-muted)]">
+                            {donor?.name} · <span className="tabular-nums font-medium text-[var(--zw-ink)]">{alc.allocatedServings} servings</span>
+                          </p>
+                        </div>
+                        <AllocationStatusBadge status={alc.status} />
+                      </div>
+
+                      {pickup && (
+                        <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)]/70 p-3 text-[13px] space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--zw-ink)]">
+                              <Truck className="h-4 w-4 text-[var(--zw-oxblood)]" aria-hidden="true" />
+                              {VEHICLE_LABELS[pickup.vehicleType]} · {pickup.courierName}
+                            </span>
+                            <span className="font-mono text-[12px] tabular-nums text-[var(--zw-ink-muted)]">
+                              {formatDateTime(pickup.scheduledFor)}
+                            </span>
+                          </div>
+                          <div className="text-[12px] text-[var(--zw-ink-muted)]">
+                            {pickup.insulatedContainersCount} insulated container(s)
+                            {pickup.verification && ` · Verified by ${pickup.verification.verifierName}`}
+                          </div>
+                          {pickup.distributionNotes && (
+                            <div className="text-[12px] text-[var(--zw-success-fg)]">
+                              Distribution log: {pickup.distributionNotes}
+                            </div>
+                          )}
+                          {pickup.unsuccessfulReason && (
+                            <div className="text-[12px] text-[var(--zw-error-fg)]">
+                              Issue: {pickup.unsuccessfulReason}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Contextual Next Actions */}
+                      <div className="flex flex-wrap gap-2">
+                        {alc.status === 'reserved' && (
+                          <Button variant="primary" size="sm" onClick={() => openScheduleModal(alc)}>
+                            <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                            Schedule pickup
+                          </Button>
+                        )}
+
+                        {alc.status === 'pickup_scheduled' && pickup && (
+                          <>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() =>
+                                setVerifyPickupTarget({
+                                  pickup,
+                                  title: don?.title ?? 'Donation pickup',
+                                  servings: alc.allocatedServings,
+                                })
+                              }
+                            >
+                              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                              Confirm collected
+                            </Button>
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              onClick={() => setUnsuccessfulTarget(pickup)}
+                            >
+                              Report pickup issue
+                            </Button>
+                          </>
+                        )}
+
+                        {alc.status === 'collected' && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => {
+                              setDistributeTarget(alc);
+                              setDistributedServingsInput(String(alc.allocatedServings));
+                              setDistributionNotes(`Served at ${activeNgo.name} meal counter.`);
+                            }}
+                          >
+                            Record distribution
+                          </Button>
+                        )}
+
+                        {alc.status === 'distributed' && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={async () => {
+                              await completeAllocation(alc.id);
+                              toast.success('Allocation lifecycle marked completed.');
+                            }}
+                          >
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            Mark completed
+                          </Button>
+                        )}
+                      </div>
+
+                      {don && (
+                        <LifecycleTimeline
+                          currentStatus={don.status}
+                          events={events.slice(0, 4)}
+                        />
+                      )}
+                    </Panel>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Schedule Pickup Dialog */}
+      <Dialog
+        open={Boolean(scheduleTarget)}
+        onOpenChange={(open) => {
+          if (!open) setScheduleTarget(null);
+        }}
+        title="Schedule pickup dispatch"
+        description={
+          scheduleTarget
+            ? `${scheduleTarget.allocatedServings} servings reserved for ${activeNgo.name}`
+            : undefined
+        }
+        maxWidthClassName="max-w-lg"
+      >
+        <form
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!scheduleTarget) return;
+            await schedulePickup({
+              allocationId: scheduleTarget.id,
+              scheduledFor: new Date(pickupTime).toISOString(),
+              vehicleType,
+              courierName,
+              insulatedContainersCount: Number(containersCount) || 1,
+            });
+            toast.success('Pickup dispatch scheduled.');
+            setScheduleTarget(null);
+          }}
+        >
+          <div>
+            <label htmlFor="pickup-time" className="block text-[13px] font-semibold">
+              Scheduled arrival
+            </label>
+            <input
+              id="pickup-time"
+              type="datetime-local"
+              value={pickupTime}
+              onChange={(e) => setPickupTime(e.target.value)}
+              required
+              className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="pickup-vehicle" className="block text-[13px] font-semibold">
+                Vehicle mode
+              </label>
+              <select
+                id="pickup-vehicle"
+                value={vehicleType}
+                onChange={(e) => setVehicleType(e.target.value as VehicleType)}
+                className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px]"
+              >
+                {(Object.keys(VEHICLE_LABELS) as VehicleType[]).map((v) => (
+                  <option key={v} value={v}>
+                    {VEHICLE_LABELS[v]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="pickup-containers" className="block text-[13px] font-semibold">
+                Insulated containers
+              </label>
+              <input
+                id="pickup-containers"
+                type="number"
+                min={1}
+                max={40}
+                value={containersCount}
+                onChange={(e) => setContainersCount(e.target.value)}
+                className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px] tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="pickup-courier" className="block text-[13px] font-semibold">
+              Courier / volunteer name
+            </label>
+            <input
+              id="pickup-courier"
+              type="text"
+              required
+              value={courierName}
+              onChange={(e) => setCourierName(e.target.value)}
+              className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px]"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--zw-border)]">
+            <Button variant="secondary" onClick={() => setScheduleTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              Confirm pickup schedule
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Collection Verification Dialog */}
+      {verifyPickupTarget && (
+        <CollectionVerificationDialog
+          open={Boolean(verifyPickupTarget)}
+          onOpenChange={(open) => {
+            if (!open) setVerifyPickupTarget(null);
+          }}
+          donationTitle={verifyPickupTarget.title}
+          servings={verifyPickupTarget.servings}
+          defaultVerifierName={verifyPickupTarget.pickup.courierName}
+          onConfirm={async (checklist) => {
+            await completeCollection(verifyPickupTarget.pickup.id, checklist);
+            toast.success('Handoff verified and marked collected.');
+          }}
+        />
+      )}
+
+      {/* Unsuccessful Pickup Dialog */}
+      <Dialog
+        open={Boolean(unsuccessfulTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setUnsuccessfulTarget(null);
+            setUnsuccessfulReason('');
+          }
+        }}
+        title="Report unsuccessful pickup"
+        description="Uncollected servings will be returned to the donation pool if the window remains open."
+        maxWidthClassName="max-w-md"
+      >
+        <form
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!unsuccessfulTarget) return;
+            await markPickupUnsuccessful(unsuccessfulTarget.id, unsuccessfulReason);
+            toast.warning('Pickup marked unsuccessful.');
+            setUnsuccessfulTarget(null);
+            setUnsuccessfulReason('');
+          }}
+        >
+          <div>
+            <label htmlFor="unsuccessful-reason" className="block text-[13px] font-semibold">
+              Reason observed at dock
+            </label>
+            <input
+              id="unsuccessful-reason"
+              type="text"
+              required
+              value={unsuccessfulReason}
+              onChange={(e) => setUnsuccessfulReason(e.target.value)}
+              placeholder="e.g. Core temperature below holding threshold…"
+              className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px]"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setUnsuccessfulTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger">
+              Record unsuccessful pickup
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Record Distribution Dialog */}
+      <Dialog
+        open={Boolean(distributeTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDistributeTarget(null);
+        }}
+        title="Record community distribution"
+        description={
+          distributeTarget
+            ? `Allocated batch: ${distributeTarget.allocatedServings} servings`
+            : undefined
+        }
+        maxWidthClassName="max-w-md"
+      >
+        <form
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!distributeTarget) return;
+            await recordDistribution(
+              distributeTarget.id,
+              Number(distributedServingsInput) || distributeTarget.allocatedServings,
+              distributionNotes,
+            );
+            toast.success('Distribution logged.');
+            setDistributeTarget(null);
+          }}
+        >
+          <div>
+            <label htmlFor="dist-servings" className="block text-[13px] font-semibold">
+              Servings distributed
+            </label>
+            <input
+              id="dist-servings"
+              type="number"
+              min={1}
+              max={distributeTarget?.allocatedServings ?? 1000}
+              value={distributedServingsInput}
+              onChange={(e) => setDistributedServingsInput(e.target.value)}
+              className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px] tabular-nums"
+            />
+          </div>
+          <div>
+            <label htmlFor="dist-notes" className="block text-[13px] font-semibold">
+              Service location &amp; notes
+            </label>
+            <textarea
+              id="dist-notes"
+              rows={2}
+              value={distributionNotes}
+              onChange={(e) => setDistributionNotes(e.target.value)}
+              className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px]"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setDistributeTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              Save distribution record
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </AppShell>
+  );
+}
