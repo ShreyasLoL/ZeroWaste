@@ -61,6 +61,7 @@ export function HeroMapRedistribution({
   const handleCameraChange = useCallback((frame: HeroCameraFrame) => {
     const stage = stageRef.current;
     if (stage) {
+      stage.style.willChange = frame.isIdentity ? 'auto' : 'transform';
       stage.style.transform = frame.isIdentity ? '' : frame.cssTransform;
     }
     const pinsLayer = pinsLayerRef.current;
@@ -189,7 +190,7 @@ export function HeroMapRedistribution({
       {/* GPU-composited 3D/2D camera stage transforming ONLY the parchment street map */}
       <div
         ref={stageRef}
-        className="pointer-events-none absolute inset-0 origin-top-left will-change-transform"
+        className="pointer-events-none absolute inset-0 origin-top-left"
       >
         {/* Uploaded Parchment Street & Topographic Map (responsive WebP + progressive JPEG fallback) */}
         <picture className="pointer-events-none absolute inset-0 block h-full w-full">
@@ -231,7 +232,10 @@ export function HeroMapRedistribution({
       {/* Top-right live story indicator during 3D intro, switching to cartographic legend in 2D */}
       <div className="pointer-events-none hidden md:flex items-center gap-3 absolute top-4 right-5 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)]/80 bg-[var(--zw-surface)]/90 px-3 py-1.5 text-[11px] text-[var(--zw-ink-muted)] shadow-[var(--zw-shadow-subtle)]">
         {activeSnapshot?.isIntroStory && activeSnapshot.storyStepLabel ? (
-          <span className="inline-flex items-center gap-2 font-medium text-[var(--zw-ink)]">
+          <span
+            key={activeSnapshot.storyStepLabel}
+            className="zw-pill-swap inline-flex items-center gap-2 font-medium text-[var(--zw-ink)]"
+          >
             <span className="h-2 w-2 rounded-full bg-[#702D3D]" aria-hidden="true" />
             {activeSnapshot.storyStepLabel}
           </span>
@@ -283,7 +287,7 @@ export function HeroMapRedistribution({
                 title={`${node.name} (${node.detailLabel}) — inspect route`}
                 aria-label={`${node.name}, ${node.detailLabel}. Activate corridor`}
                 className={clsx(
-                  'group relative flex items-center justify-center rounded-full cursor-pointer transition-transform duration-150 ease-[var(--ease-out)] hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zw-oxblood)]',
+                  'group relative flex items-center justify-center rounded-full cursor-pointer transition-transform duration-150 ease-[var(--ease-out)] zw-pin-hover active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zw-oxblood)]',
                   node.kind === 'donor'
                     ? clsx(
                         'h-4 w-4 border-2 border-[#FAF7F2] shadow-sm',
