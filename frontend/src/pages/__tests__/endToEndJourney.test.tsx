@@ -81,6 +81,9 @@ describe('ZeroWaste rendered UI integration', () => {
     expect(screen.getByRole('heading', { name: /surplus has somewhere to go\./i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /donate food/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /find available donations/i })).toBeInTheDocument();
+    const replayButton = screen.getByRole('button', { name: /replay 3d to 2d dispatch story/i });
+    expect(replayButton).toBeInTheDocument();
+    fireEvent.click(replayButton);
     expect(screen.getByText(/demonstration session ledger/i)).toBeInTheDocument();
   });
 

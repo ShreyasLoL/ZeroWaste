@@ -6,6 +6,7 @@ import {
   Clock,
   Pause,
   Play,
+  RotateCcw,
   ShieldCheck,
   Truck,
 } from 'lucide-react';
@@ -86,7 +87,14 @@ export function LandingPage() {
   const isDesktop = useIsDesktop();
   const [heroPaused, setHeroPaused] = useState(false);
   const [selectedRouteIndex, setSelectedRouteIndex] = useState<number | null>(null);
+  const [replayNonce, setReplayNonce] = useState(0);
   const [dispatchSnap, setDispatchSnap] = useState<DispatchStateSnapshot | null>(null);
+
+  const handleReplayStory = () => {
+    setSelectedRouteIndex(null);
+    setHeroPaused(false);
+    setReplayNonce((n) => n + 1);
+  };
   const [selectedStorageId, setSelectedStorageId] = useState<(typeof STORAGE_WINDOWS)[number]['id']>('hot');
   const [selectedStageIdx, setSelectedStageIdx] = useState(3);
   const [selectedExceptionIdx, setSelectedExceptionIdx] = useState<number | null>(null);
@@ -121,6 +129,7 @@ export function LandingPage() {
                 paused={heroPaused}
                 anchorMode="right"
                 selectedRouteIndex={selectedRouteIndex}
+                replayNonce={replayNonce}
                 onDispatchChange={setDispatchSnap}
                 onSelectRoute={setSelectedRouteIndex}
                 className="h-full w-full"
@@ -172,6 +181,7 @@ export function LandingPage() {
                   paused={heroPaused}
                   anchorMode="center"
                   selectedRouteIndex={selectedRouteIndex}
+                  replayNonce={replayNonce}
                   onDispatchChange={setDispatchSnap}
                   onSelectRoute={setSelectedRouteIndex}
                   className="h-[320px] w-full rounded-[var(--zw-radius-card)] border border-[var(--zw-border)]"
@@ -227,6 +237,16 @@ export function LandingPage() {
                         );
                       })}
                     </div>
+                    <span aria-hidden="true" className="text-[var(--zw-border-strong)]">|</span>
+                    <button
+                      type="button"
+                      onClick={handleReplayStory}
+                      aria-label="Replay 3D to 2D dispatch story"
+                      className="inline-flex items-center gap-1 font-medium text-[var(--zw-ink-muted)] hover:text-[var(--zw-oxblood)] cursor-pointer transition-colors duration-150"
+                    >
+                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                      Replay
+                    </button>
                     <span aria-hidden="true" className="text-[var(--zw-border-strong)]">|</span>
                     <button
                       type="button"
