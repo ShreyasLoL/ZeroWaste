@@ -335,58 +335,56 @@ export function NgoDashboardPage() {
           <DemoBanner contextLabel="Distance and compatibility rankings are running on local sample records in your browser." />
         )}
 
-        {/* NGO Profile & Capacity Strip */}
-        <div className="grid gap-4 lg:grid-cols-12 items-stretch">
-          <Panel surface="paper" padding="md" className="lg:col-span-7 flex flex-col justify-between gap-3">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h1 className="font-serif text-[30px] font-semibold leading-tight text-[var(--zw-ink)]">
-                  {activeNgo.name}
-                </h1>
-                <p className="mt-0.5 text-[13.5px] text-[var(--zw-ink-muted)]">
-                  {activeNgo.institutionType} · {activeNgo.neighborhood} · Operating {activeNgo.operatingWindowLabel}
+        {/* NGO Profile & Unified Capacity Strip */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="font-serif text-[32px] font-semibold leading-tight tracking-[-0.02em] text-[var(--zw-ink)]">
+                {activeNgo.name}
+              </h1>
+              <p className="mt-1 text-[14px] text-[var(--zw-ink-muted)]">
+                {activeNgo.institutionType} · {activeNgo.neighborhood} · Operating {activeNgo.operatingWindowLabel}
+              </p>
+              {(activeNgo.dietaryCapabilities?.length ?? 0) > 0 && (
+                <p className="mt-0.5 text-[12.5px] text-[var(--zw-ink-muted)]">
+                  Accepts {(activeNgo.dietaryCapabilities ?? []).map((tag) => DIETARY_LABELS[tag]).join(' · ')}
                 </p>
-              </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <Badge tone={activeNgo.hasColdChainTransport ? 'success' : 'neutral'}>
                 {activeNgo.hasColdChainTransport ? 'Cold-chain equipped' : 'Ambient transport'}
               </Badge>
-            </div>
-            <div className="flex flex-wrap gap-1.5 text-[12px]">
-              {(activeNgo.dietaryCapabilities ?? []).map((tag) => (
-                <Badge key={tag} tone="oxblood">
-                  {DIETARY_LABELS[tag]}
+              {(activeNgo.avoidedAllergens?.length ?? 0) > 0 && (
+                <Badge tone="review">
+                  Avoids {activeNgo.avoidedAllergens!.map((al) => ALLERGEN_LABELS[al]).join(', ')}
                 </Badge>
-              ))}
-              {(activeNgo.avoidedAllergens ?? []).map((al) => (
-                <Badge key={al} tone="review">
-                  Avoids {ALLERGEN_LABELS[al]}
-                </Badge>
-              ))}
+              )}
             </div>
-          </Panel>
+          </div>
 
-          <div className="lg:col-span-5 grid grid-cols-3 gap-3">
-            <Panel surface="paper" padding="md">
-              <div className="text-[12px] text-[var(--zw-ink-muted)]">Open matches</div>
-              <div className="mt-1 font-serif text-[30px] font-semibold tabular-nums text-[var(--zw-ink)]">
+          <div className="grid grid-cols-3 divide-x divide-[var(--zw-border)] overflow-hidden rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)]">
+            <div className="px-4 py-3.5 sm:px-5">
+              <div className="text-[12px] font-medium text-[var(--zw-ink-muted)]">Open matches</div>
+              <div className="mt-0.5 font-serif text-[28px] sm:text-[30px] font-semibold leading-tight tabular-nums text-[var(--zw-ink)]">
                 <NumberFlow value={recommendations.length} />
               </div>
-            </Panel>
-            <Panel surface="paper" padding="md">
-              <div className="text-[12px] text-[var(--zw-ink-muted)]">Capacity open</div>
-              <div className="mt-1 font-serif text-[30px] font-semibold tabular-nums text-[var(--zw-oxblood)]">
+            </div>
+            <div className="px-4 py-3.5 sm:px-5">
+              <div className="text-[12px] font-medium text-[var(--zw-ink-muted)]">Capacity open</div>
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5 font-serif text-[28px] sm:text-[30px] font-semibold leading-tight tabular-nums text-[var(--zw-oxblood)]">
                 <NumberFlow value={ngoRemainingCapacity} />
+                <span className="font-sans text-[12.5px] font-normal text-[var(--zw-ink-muted)]">
+                  / {ngoCapacityMax} daily
+                </span>
               </div>
-              <div className="text-[11px] tabular-nums text-[var(--zw-ink-muted)]">
-                of {ngoCapacityMax} daily
-              </div>
-            </Panel>
-            <Panel surface="paper" padding="md">
-              <div className="text-[12px] text-[var(--zw-ink-muted)]">Active pickups</div>
-              <div className="mt-1 font-serif text-[30px] font-semibold tabular-nums text-[var(--zw-ink)]">
+            </div>
+            <div className="px-4 py-3.5 sm:px-5">
+              <div className="text-[12px] font-medium text-[var(--zw-ink-muted)]">Active pickups</div>
+              <div className="mt-0.5 font-serif text-[28px] sm:text-[30px] font-semibold leading-tight tabular-nums text-[var(--zw-ink)]">
                 <NumberFlow value={activeAllocations.length} />
               </div>
-            </Panel>
+            </div>
           </div>
         </div>
 
@@ -649,18 +647,18 @@ export function NgoDashboardPage() {
                   </div>
 
                   {/* Operational facts */}
-                  <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[12.5px]">
-                    <div className="rounded-[var(--zw-radius-control)] bg-[var(--zw-canvas)]/70 p-2.5">
+                  <dl className="grid grid-cols-2 sm:grid-cols-3 border-y border-[var(--zw-border)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--zw-border)] text-[12.5px]">
+                    <div className="py-2.5 sm:pr-3">
                       <dt className="text-[var(--zw-ink-muted)]">Open quantity</dt>
                       <dd className="mt-0.5 font-semibold tabular-nums">
                         {selectedDonation.remainingServings} servings ({formatQuantity(selectedDonation.quantityValue, selectedDonation.quantityUnit)})
                       </dd>
                     </div>
-                    <div className="rounded-[var(--zw-radius-control)] bg-[var(--zw-canvas)]/70 p-2.5">
+                    <div className="py-2.5 sm:px-3">
                       <dt className="text-[var(--zw-ink-muted)]">Storage</dt>
                       <dd className="mt-0.5 font-medium">{STORAGE_LABELS[selectedDonation.storageCondition]}</dd>
                     </div>
-                    <div className="rounded-[var(--zw-radius-control)] bg-[var(--zw-canvas)]/70 p-2.5 col-span-2 sm:col-span-1">
+                    <div className="col-span-2 sm:col-span-1 py-2.5 sm:pl-3">
                       <dt className="text-[var(--zw-ink-muted)]">Pickup window</dt>
                       <dd className="mt-0.5 font-medium tabular-nums">
                         {formatTimeWindow(selectedDonation.pickupWindowStart, selectedDonation.pickupWindowEnd)}
@@ -756,13 +754,13 @@ export function NgoDashboardPage() {
                   </form>
 
                   {/* 7-factor Compatibility Panel */}
-                  <CompatibilityPanel recommendation={selectedRec} />
+                  <CompatibilityPanel recommendation={selectedRec} variant="inline" />
 
                   {/* Trained ML Expiry-Risk Forecast */}
-                  {selectedRisk && <ExpiryRiskCard prediction={selectedRisk} />}
+                  {selectedRisk && <ExpiryRiskCard prediction={selectedRisk} variant="inline" />}
 
                   {/* Screening details */}
-                  <ScreeningPanel screening={selectedDonation.screening} compact />
+                  <ScreeningPanel screening={selectedDonation.screening} compact variant="inline" />
                 </Panel>
               ) : (
                 <EmptyState
@@ -1289,9 +1287,9 @@ export function NgoDashboardPage() {
                 Accept &amp; reserve servings
               </Button>
             </form>
-            <CompatibilityPanel recommendation={selectedRec} />
-            {selectedRisk && <ExpiryRiskCard prediction={selectedRisk} />}
-            <ScreeningPanel screening={selectedDonation.screening} compact />
+            <CompatibilityPanel recommendation={selectedRec} variant="inline" />
+            {selectedRisk && <ExpiryRiskCard prediction={selectedRisk} variant="inline" />}
+            <ScreeningPanel screening={selectedDonation.screening} compact variant="inline" />
           </div>
         </Dialog>
       )}
