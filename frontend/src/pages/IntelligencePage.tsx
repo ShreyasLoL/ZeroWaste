@@ -60,7 +60,7 @@ export function IntelligencePage() {
   return (
     <AppShell workspaceRole="network">
       <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
-        <DemoBanner contextLabel="Topology graph positions are schematic; Vision CNN and Expiry-Risk MLP metrics below are loaded live from the exported model artifacts." />
+        <DemoBanner contextLabel="Schematic network layout; model metrics below are read live from exported artifacts." />
 
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -68,7 +68,7 @@ export function IntelligencePage() {
               Intelligence &amp; Allocation Network
             </h1>
             <p className="mt-1 max-w-2xl text-[15px] text-[var(--zw-ink-muted)]">
-              Decision-support architecture keeping deterministic screening rules, explainable compatibility ranking, and constrained multi-recipient optimization strictly separated.
+              Strict separation between AI intake hints, deterministic safety rules, and match optimization.
             </p>
           </div>
           <Badge tone="oxblood">On-Device ML + Live Rules</Badge>
@@ -84,7 +84,7 @@ export function IntelligencePage() {
               Vision &amp; NLP extraction
             </h2>
             <p className="text-[13.5px] leading-[1.6] text-[var(--zw-ink-muted)]">
-              On-device 20-dish MobileNetV3-Large Vision CNN, Gemini 2.5 Flash, and offline kitchen NLP draft dish weights, storage mode, and allergens for explicit donor confirmation.
+              On-device MobileNetV3 CNN + NLP drafts dish, weight, and allergens for donor confirmation.
             </p>
           </Panel>
 
@@ -94,7 +94,7 @@ export function IntelligencePage() {
               Preliminary screening
             </h2>
             <p className="text-[13.5px] leading-[1.6] text-[var(--zw-ink-muted)]">
-              Auditable threshold checks over storage mode, preparation age, and collection lead time. Never probabilistic and never claims to guarantee physical food safety.
+              Hard time and temperature thresholds. Never probabilistic, never replaces physical inspection.
             </p>
           </Panel>
 
@@ -104,7 +104,7 @@ export function IntelligencePage() {
               Spoilage-risk forecasting
             </h2>
             <p className="text-[13.5px] leading-[1.6] text-[var(--zw-ink-muted)]">
-              In-browser MLP ({modelMeta.architecture.join('→')}) predicts uncollected-expiry probability across {modelMeta.dataset.totalSamples.toLocaleString()} simulated Bengaluru dispatches with feature attributions.
+              In-browser MLP ({modelMeta.architecture.join('→')}) scores uncollected-expiry risk with live drivers.
             </p>
           </Panel>
 
@@ -114,7 +114,7 @@ export function IntelligencePage() {
               Matching &amp; allocation
             </h2>
             <p className="text-[13.5px] leading-[1.6] text-[var(--zw-ink-muted)]">
-              7-factor explainable compatibility scoring plus k-NN, Gale-Shapley, and Min-Cost Max-Flow splitting across NGOs subject to capacity and cold-chain constraints.
+              7-factor explainable ranker with multi-NGO batch splitting by capacity and cold chain.
             </p>
           </Panel>
         </div>
@@ -127,7 +127,7 @@ export function IntelligencePage() {
                 Trained Expiry-Risk MLP ({modelMeta.version})
               </h2>
               <p className="text-[13px] text-[var(--zw-ink-muted)]">
-                {modelMeta.dataset.region} · {modelMeta.dataset.testSamples.toLocaleString()} held-out test dispatches · GPU reproduction via{' '}
+                {modelMeta.dataset.region} · {modelMeta.dataset.testSamples.toLocaleString()} test dispatches ·{' '}
                 <code className="font-mono text-[12px]">ml/train_spoilage_risk_colab.ipynb</code>
               </p>
             </div>
@@ -168,7 +168,7 @@ export function IntelligencePage() {
                 On-Device 20-Dish Food Vision CNN ({visionMeta.backbone})
               </h2>
               <p className="text-[13px] text-[var(--zw-ink-muted)]">
-                Trained on {visionMeta.gpuName} across {visionMeta.datasets.totalTrainSamples.toLocaleString()} real photos ({visionMeta.datasets.indianFoodDataset}, {visionMeta.datasets.categoryDataset}, {visionMeta.datasets.freshnessDataset}) · Exported {visionMeta.modelSizeMb} MB self-contained ONNX via{' '}
+                {visionMeta.gpuName} · {visionMeta.datasets.totalTrainSamples.toLocaleString()} photos · {visionMeta.modelSizeMb} MB ONNX via{' '}
                 <code className="font-mono text-[12px]">ml/train_food_vision_a100.py</code>
               </p>
             </div>

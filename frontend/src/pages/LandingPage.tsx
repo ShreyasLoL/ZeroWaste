@@ -554,7 +554,7 @@ export function LandingPage() {
                   showParagraph ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2.5'
                 }`}
               >
-                ZeroWaste connects institutional kitchens, hostels, and event caterers with nearby NGOs through time-sensitive pickup coordination, preliminary screening rules, and transparent allocation matching.
+                Match surplus kitchen meals with nearby NGOs before the holding window closes.
               </p>
 
               <div
@@ -595,7 +595,7 @@ export function LandingPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--zw-ink-muted)]">
-                  <span>Explore immediately without an account:</span>
+                  <span>Quick demo:</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -668,10 +668,7 @@ export function LandingPage() {
                 Edible surplus fails in the hours between preparation and dispatch.
               </h2>
               <p className="text-[16px] leading-[1.65] text-[var(--zw-ink-muted)]">
-                Institutional kitchens know what went unserved as soon as a meal period ends. Nearby shelters and community kitchens often lack visibility into quantity, storage temperature, allergens, and whether a courier can reach the dock before the holding window closes.
-              </p>
-              <p className="text-[16px] leading-[1.65] text-[var(--zw-ink-muted)]">
-                ZeroWaste turns ad-hoc phone trees into structured coordination: every listing records preparation age, storage mode, and collection deadlines up front.
+                Kitchens know what went unserved the moment service ends. ZeroWaste logs storage mode, allergens, and pickup deadlines so nearby shelters can claim food before it expires.
               </p>
             </div>
 
@@ -679,7 +676,7 @@ export function LandingPage() {
               <Panel surface="parchment" padding="lg" className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[14px] font-semibold text-[var(--zw-ink)]">
-                    Configured preliminary screening horizons (demo criteria)
+                    Preliminary screening windows
                   </span>
                   <Badge tone="neutral" icon={<Clock className="h-3.5 w-3.5" />}>
                     Rule-based thresholds
@@ -716,14 +713,14 @@ export function LandingPage() {
                       <div className="flex flex-wrap items-center justify-between gap-3 text-[12px] tabular-nums text-[var(--zw-ink-muted)]">
                         <span className="inline-flex items-center gap-1.5">
                           <span className="h-2.5 w-2.5 rounded-sm bg-[var(--zw-oxblood)]" aria-hidden="true" />
-                          Eligible for consideration: 0–{activeStorage.eligibleHours}h
+                          Eligible 0–{activeStorage.eligibleHours}h
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <span className="h-2.5 w-2.5 rounded-sm bg-[var(--zw-dusty-rose)]" aria-hidden="true" />
-                          Requires manual review: {activeStorage.eligibleHours}–{activeStorage.reviewMaxHours}h
+                          Review {activeStorage.eligibleHours}–{activeStorage.reviewMaxHours}h
                         </span>
                         <span>
-                          &gt; {activeStorage.reviewMaxHours}h: Ineligible
+                          &gt; {activeStorage.reviewMaxHours}h Ineligible
                         </span>
                       </div>
                     </div>
@@ -735,7 +732,7 @@ export function LandingPage() {
                 </Tabs>
 
                 <p className="border-t border-[var(--zw-border)] pt-3 text-[12px] text-[var(--zw-ink-muted)]">
-                  Preliminary software screening checks configured time and storage criteria only; it never substitutes for physical human food-safety inspection at handoff.
+                  Time and storage thresholds only — physical inspection at pickup is always required.
                 </p>
               </Panel>
             </div>
@@ -750,7 +747,7 @@ export function LandingPage() {
                 Every handoff follows an explicit state contract.
               </h2>
               <p className="text-[16px] text-[var(--zw-ink-muted)]">
-                Allocations live independently from donation records so one surplus batch can serve multiple NGOs without misreporting partial interest as collected food.
+                Each claim tracks independently, letting one large batch split cleanly across multiple NGOs.
               </p>
             </div>
 
@@ -961,7 +958,7 @@ export function LandingPage() {
                 Demonstration session ledger
               </h2>
               <span className="text-[13px] text-[var(--zw-ink-muted)]">
-                Live totals from local browser demonstration state (updates as you test workflows)
+                Live local session totals
               </span>
             </div>
 
@@ -1002,7 +999,7 @@ export function LandingPage() {
                 Walk through the full redistribution cycle.
               </h2>
               <p className="text-[16px] text-[var(--zw-ink-muted)]">
-                Create a surplus batch as a donor, inspect compatibility and reserve shares as an NGO, and verify collection through completion.
+                Post a surplus batch, match with nearby NGOs, and verify handoff end to end.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
