@@ -89,33 +89,43 @@ describe('ZeroWaste AI & ML subsystems', () => {
     expect(res.visualFreshnessNote).toBeTruthy();
   });
 
-  it('exposes real L4-trained Vision CNN metadata over Food-101 and fruit_quality', () => {
+  it('exposes real L4-trained 20-dish Vision CNN metadata over Indian food, Food-101, and fruit_quality', () => {
     const vMeta = getFoodVisionMetadata();
-    expect(vMeta.modelSizeMb).toBeLessThan(10);
+    expect(vMeta.modelSizeMb).toBeLessThan(20);
+    expect(vMeta.dishes.length).toBe(20);
+    expect(vMeta.datasets.indianFoodDataset).toContain('rajistics/indian_food_images');
     expect(vMeta.datasets.categoryDataset).toBe('ethz/food101');
     expect(vMeta.datasets.freshnessDataset).toBe('Genius-Society/fruit_quality');
+    expect(vMeta.metrics.dishTop1Accuracy).toBeGreaterThan(0.7);
+    expect(vMeta.metrics.dishTop3Accuracy).toBeGreaterThan(0.9);
     expect(vMeta.metrics.categoryAccuracy).toBeGreaterThan(0.85);
     expect(vMeta.metrics.freshnessRocAuc).toBeGreaterThan(0.95);
   });
 
-  it('interprets Vision CNN logits into category confidence, storage hints, and freshness tiers', () => {
-    const freshCooked = interpretVisionLogits([4.5, 0.2, 0.1, -0.5], 4.0);
-    expect(freshCooked.predictedCategory).toBe('cooked_meals');
-    expect(freshCooked.suggestedStorage).toBe('hot_held_above_60c');
-    expect(freshCooked.freshnessStatus).toBe('visually_fresh');
-    expect(freshCooked.freshnessScorePct).toBeGreaterThanOrEqual(75);
-    expect(freshCooked.topCategories.length).toBe(3);
+  it('interprets Vision CNN logits into 20-dish labels, dietary tags, storage hints, and freshness tiers', () => {
+    const dosaDishLogits = Array.from({ length: 20 }, (_, i) => (i === 4 ? 5.2 : 0.0));
+    const freshDosa = interpretVisionLogits([4.5, 0.2, 0.1, -0.5], 4.0, dosaDishLogits);
+    expect(freshDosa.predictedDishKey).toBe('dosa');
+    expect(freshDosa.dishLabel).toBe('Masala Dosa');
+    expect(freshDosa.predictedCategory).toBe('cooked_meals');
+    expect(freshDosa.suggestedStorage).toBe('hot_held_above_60c');
+    expect(freshDosa.suggestedDietaryTags).toEqual(expect.arrayContaining(['vegetarian', 'gluten_free']));
+    expect(freshDosa.freshnessStatus).toBe('visually_fresh');
+    expect(freshDosa.topDishes.length).toBe(3);
 
-    const borderline = interpretVisionLogits([0.1, 3.8, 0.0, -0.2], 0.2);
-    expect(borderline.predictedCategory).toBe('bakery_pastry');
-    expect(borderline.suggestedAllergens).toContain('gluten');
-    expect(borderline.freshnessStatus).toBe('inspect_closely');
+    const naanDishLogits = Array.from({ length: 20 }, (_, i) => (i === 6 ? 4.8 : 0.0));
+    const borderlineNaan = interpretVisionLogits([4.1, 0.3, 0.0, -0.2], 0.2, naanDishLogits);
+    expect(borderlineNaan.predictedDishKey).toBe('roti_naan');
+    expect(borderlineNaan.suggestedAllergens).toEqual(expect.arrayContaining(['gluten', 'dairy']));
+    expect(borderlineNaan.freshnessStatus).toBe('inspect_closely');
 
-    const spoiledDairy = interpretVisionLogits([-1.0, 0.1, 0.2, 4.2], -3.0);
-    expect(spoiledDairy.predictedCategory).toBe('dairy_chilled');
-    expect(spoiledDairy.suggestedAllergens).toContain('dairy');
-    expect(spoiledDairy.suggestedStorage).toBe('refrigerated_below_5c');
-    expect(spoiledDairy.freshnessStatus).toBe('spoilage_concern');
-    expect(spoiledDairy.visualFreshnessNote).toMatch(/spoilage warning/i);
+    const kulfiDishLogits = Array.from({ length: 20 }, (_, i) => (i === 18 ? 4.6 : -0.3));
+    const spoiledKulfi = interpretVisionLogits([-1.0, 0.1, 0.2, 4.2], -3.0, kulfiDishLogits);
+    expect(spoiledKulfi.predictedDishKey).toBe('kulfi_icecream');
+    expect(spoiledKulfi.predictedCategory).toBe('dairy_chilled');
+    expect(spoiledKulfi.suggestedStorage).toBe('frozen_below_minus18c');
+    expect(spoiledKulfi.suggestedAllergens).toEqual(expect.arrayContaining(['dairy', 'nuts']));
+    expect(spoiledKulfi.freshnessStatus).toBe('spoilage_concern');
+    expect(spoiledKulfi.visualFreshnessNote).toMatch(/spoilage warning/i);
   });
 });
