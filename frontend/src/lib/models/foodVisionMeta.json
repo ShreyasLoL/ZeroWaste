@@ -1,11 +1,11 @@
 {
-  "version": "2026.12.1-a100",
-  "modelType": "multitask_mobilenetv3_small_onnx",
-  "backbone": "MobileNetV3-Small (ImageNet-1K pretraining)",
+  "version": "2026.12.2-dish20",
+  "modelType": "triple_head_mobilenetv3_large_onnx",
+  "backbone": "MobileNetV3-Large (ImageNet-1K pretraining)",
   "trainedWith": "PyTorch 2.14.1+cu130 on Google Colab (NVIDIA L4)",
   "gpuName": "NVIDIA L4",
-  "trainedAt": "2026-12-09T18:29:14.678273+00:00",
-  "trainingDurationSec": 422.7,
+  "trainedAt": "2026-12-09T19:30:57.447571+00:00",
+  "trainingDurationSec": 665.1,
   "inputSize": [
     1,
     3,
@@ -13,65 +13,217 @@
     224
   ],
   "onnxPath": "/models/food_vision_v1.onnx",
-  "modelSizeMb": 3.83,
+  "modelSizeMb": 12.29,
   "categories": [
     "cooked_meals",
     "bakery_pastry",
     "fresh_produce",
     "dairy_chilled"
   ],
+  "dishes": [
+    {
+      "id": 0,
+      "key": "biryani",
+      "label": "Biryani & spiced rice",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 1,
+      "key": "dal_curry",
+      "label": "Dal / Curry tray",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 2,
+      "key": "paneer_gravy",
+      "label": "Paneer curry / Sabzi",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 3,
+      "key": "chole_bhature",
+      "label": "Chole Bhature",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 4,
+      "key": "dosa",
+      "label": "Masala Dosa",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 5,
+      "key": "idli",
+      "label": "Idli & Sambar",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 6,
+      "key": "roti_naan",
+      "label": "Roti / Butter Naan",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 7,
+      "key": "fried_rice",
+      "label": "Veg / Fried Rice",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 8,
+      "key": "samosa_pakora",
+      "label": "Samosa & Pakora",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 9,
+      "key": "pav_bhaji",
+      "label": "Pav Bhaji & Chaat",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 10,
+      "key": "dhokla",
+      "label": "Khaman Dhokla",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 11,
+      "key": "rolls_momos",
+      "label": "Kathi Rolls & Momos",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 12,
+      "key": "pizza_sandwich",
+      "label": "Pizza, Burger & Sandwiches",
+      "category": "cooked_meals"
+    },
+    {
+      "id": 13,
+      "key": "jalebi_sweets",
+      "label": "Indian Sweets / Jalebi",
+      "category": "bakery_pastry"
+    },
+    {
+      "id": 14,
+      "key": "cakes_pastries",
+      "label": "Cakes & Cupcakes",
+      "category": "bakery_pastry"
+    },
+    {
+      "id": 15,
+      "key": "donuts_buns",
+      "label": "Donuts, Buns & Pastries",
+      "category": "bakery_pastry"
+    },
+    {
+      "id": 16,
+      "key": "fresh_salad",
+      "label": "Fresh Salad & Cut Veggies",
+      "category": "fresh_produce"
+    },
+    {
+      "id": 17,
+      "key": "fresh_fruits",
+      "label": "Fresh Fruits & Produce",
+      "category": "fresh_produce"
+    },
+    {
+      "id": 18,
+      "key": "kulfi_icecream",
+      "label": "Kulfi & Ice Cream",
+      "category": "dairy_chilled"
+    },
+    {
+      "id": 19,
+      "key": "chilled_dairy_dessert",
+      "label": "Chilled Dairy, Cheesecake & Curd",
+      "category": "dairy_chilled"
+    }
+  ],
   "datasets": {
+    "indianFoodDataset": "rajistics/indian_food_images + bharat-raghunathan/indian-foods-dataset",
+    "indianFoodTrainSamples": 5837,
+    "indianFoodTestSamples": 1317,
     "categoryDataset": "ethz/food101",
-    "categoryTrainSamples": 2400,
-    "categoryTestSamples": 600,
+    "categoryTrainSamples": 2193,
+    "categoryTestSamples": 609,
     "freshnessDataset": "Genius-Society/fruit_quality",
     "freshnessTrainSamples": 2400,
-    "freshnessTestSamples": 500
+    "freshnessTestSamples": 500,
+    "totalTrainSamples": 10880,
+    "totalDishTestSamples": 2036
   },
   "metrics": {
-    "categoryAccuracy": 0.9583,
-    "categoryMacroF1": 0.9583,
+    "dishTop1Accuracy": 0.9116,
+    "dishTop3Accuracy": 0.9695,
+    "dishMacroF1": 0.9116,
+    "perDishAccuracy": [
+      0.9565,
+      0.9364,
+      0.9273,
+      0.9364,
+      0.9753,
+      0.8696,
+      0.8818,
+      0.9091,
+      0.8909,
+      0.7909,
+      0.932,
+      0.8727,
+      0.9091,
+      0.8727,
+      0.9545,
+      0.9182,
+      0.9636,
+      1.0,
+      0.8636,
+      0.8909
+    ],
+    "categoryAccuracy": 0.9632,
+    "categoryMacroF1": 0.9459,
     "categoryConfusionMatrix": [
       [
-        146,
-        1,
-        3,
-        0
+        1243,
+        6,
+        8,
+        9
       ],
       [
-        2,
-        143,
-        2,
-        3
-      ],
-      [
-        2,
+        15,
+        308,
         0,
-        148,
-        0
+        7
       ],
       [
-        1,
-        4,
-        7,
-        138
+        3,
+        0,
+        216,
+        1
+      ],
+      [
+        11,
+        10,
+        5,
+        194
       ]
     ],
-    "freshnessAccuracy": 0.99,
-    "freshnessRocAuc": 0.9984,
-    "freshnessPrecision": 0.9842,
+    "freshnessAccuracy": 0.992,
+    "freshnessRocAuc": 0.9985,
+    "freshnessPrecision": 0.9881,
     "freshnessRecall": 0.996,
-    "freshnessF1": 0.9901,
+    "freshnessF1": 0.992,
     "freshnessConfusionMatrix": [
       [
-        246,
-        4
+        247,
+        3
       ],
       [
         1,
         249
       ]
     ],
-    "onnxParityMaxDiff": 7.2e-07
+    "onnxParityMaxDiff": 1.43e-06
   }
 }
