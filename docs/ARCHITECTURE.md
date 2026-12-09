@@ -24,7 +24,7 @@ zerowaste/
 │   │   ├── services/          # PlatformServiceContract boundary (MockPlatformService & SupabasePlatformService)
 │   │   └── styles/tokens.css  # Parchment & Oxblood visual design tokens
 ├── frontend/public/
-│   ├── models/                # Self-contained MobileNetV3-Small ONNX (`food_vision_v1.onnx`, 3.83 MB)
+│   ├── models/                # Self-contained 20-dish MobileNetV3-Large ONNX (`food_vision_v1.onnx`, 12.29 MB)
 │   └── ort/                   # Self-hosted `onnxruntime-web` WASM runtime files for offline inference
 ├── ml/                        # Expiry-risk MLP trainer (`train_local_baseline.mjs`, Colab notebook) & Vision CNN trainer (`train_food_vision_a100.py`)
 ├── supabase/

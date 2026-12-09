@@ -85,48 +85,51 @@ Detailed deployed `SpoilageRiskMLP` metrics:
 
 ---
 
-## 5. On-Device Dual-Head Food Vision CNN (`MobileNetV3-Small` ONNX)
+## 5. On-Device Triple-Head 20-Dish Food Vision CNN (`MobileNetV3-Large` ONNX)
 
-To classify donor-uploaded surplus photos directly in the browser with zero API keys required (even in offline Demo Mode), we fine-tuned a multi-task **MobileNetV3-Small** computer vision network on **Google Colab NVIDIA L4 GPU** (`PyTorch 2.14.1+cu130`, `ml/train_food_vision_a100.py`).
+To identify specific surplus dishes and visual freshness directly in the browser with zero API keys required (even in offline Demo Mode), we trained a multi-task **MobileNetV3-Large** network on **Google Colab NVIDIA L4 GPU** (`PyTorch 2.14.1+cu130`, `ml/train_food_vision_a100.py`) across `10,880` training photographs and `2,536` held-out evaluation photographs.
 
 ### 5.1 Real Public Hugging Face Datasets
-1. **Food Category Recognition (`ethz/food101`):** Streamed `2,400` balanced training photographs (`600` per class across `cooked_meals`, `bakery_pastry`, `fresh_produce`, `dairy_chilled`) and `600` held-out validation photographs (`150` per class).
-2. **Visual Freshness & Spoilage Triage (`Genius-Society/fruit_quality`):** Streamed `2,400` balanced training photographs (`1,200` fresh, `1,200` rotten across apples, bananas, cucumbers, okra, oranges, potatoes, tomatoes) and `500` held-out test photographs (`250` fresh, `250` rotten). Food-101 clean plated dishes contribute weighted soft-fresh regularization (`weight = 0.35`) so cooked/bakery items are not misclassified as rotten.
+1. **Indian Dishes (`rajistics/indian_food_images` + `bharat-raghunathan/indian-foods-dataset`):** `5,837` training and `1,317` held-out test photos spanning *Biryani, Dal/Curry, Paneer, Chole Bhature, Masala Dosa, Idli, Roti/Naan, Samosa & Pakora, Pav Bhaji, Dhokla, Kathi Rolls & Momos, Jalebi,* and *Kulfi*.
+2. **Global Bakery, Salads, Produce & Dairy (`ethz/food101`):** `2,193` training and `609` held-out validation photos expanding coverage across *Fried Rice, Pizza/Sandwiches, Cakes, Donuts/Buns, Fresh Salads,* and *Chilled Dairy Desserts*.
+3. **Visual Freshness & Spoilage Triage (`Genius-Society/fruit_quality`):** `2,400` balanced training photographs (`1,200` fresh, `1,200` rotten across seven produce varieties) and `500` held-out test photographs (`250` fresh, `250` rotten), paired with `fresh_fruits` dish labels plus weighted soft-fresh regularization (`weight = 0.35`) on plated culinary dishes.
 
 ### 5.2 Multi-Task Architecture & ONNX Deployment (`frontend/public/models/food_vision_v1.onnx`)
-- **Backbone:** `MobileNetV3-Small` (ImageNet-1K pretraining) → `576`-dim pooled embedding → shared `Linear(576, 128) + Hardswish + Dropout(0.20)` adapter → two heads:
-  - `category_head`: `Linear(128, 4)` trained with Cross-Entropy (`label_smoothing = 0.05`)
-  - `freshness_head`: `Linear(128, 1)` trained with BCEWithLogitsLoss
-- **Browser Export:** Single self-contained ONNX opset-17 graph (**`3.83 MB`**), verified at **`7.2e-7`** max numerical discrepancy against PyTorch (`foodVisionMeta.json`, `version: 2026.12.1-a100`), executed client-side via `onnxruntime-web/wasm`.
+- **Backbone:** `MobileNetV3-Large` (ImageNet-1K pretraining) → `960`-dim pooled embedding → shared `Linear(960, 256) + Hardswish + Dropout(0.25)` adapter → three simultaneous heads:
+  - `dish_head`: `Linear(256, 20)` predicting 20 ZeroWaste dishes (`CrossEntropyLoss`, `label_smoothing = 0.05`)
+  - `category_head`: `Linear(256, 4)` predicting `cooked_meals`, `bakery_pastry`, `fresh_produce`, `dairy_chilled`
+  - `freshness_head`: `Linear(256, 1)` binary visual freshness logit (`BCEWithLogitsLoss`)
+- **Browser Export:** Single self-contained ONNX opset-17 graph (**`12.29 MB`**), verified at **`1.43e-6`** max numerical discrepancy against PyTorch across all three heads (`foodVisionMeta.json`, `version: 2026.12.2-dish20`), executed client-side via `onnxruntime-web/wasm` (fetching `/ort/ort-wasm-simd-threaded.wasm` directly via `wasmBinary`).
 
 ### 5.3 Held-Out Evaluation Metrics (Google Colab NVIDIA L4 GPU)
 
 | Task / Dataset | Metric | Measured Result |
 |---|---|---|
-| **Food Category (`ethz/food101`, n=600)** | **Top-1 Accuracy** | **95.83%** (`Cooked 97%, Bakery 95%, Produce 99%, Dairy 92%`) |
-| **Food Category (`ethz/food101`, n=600)** | **Macro-F1** | **0.9583** |
-| **Visual Freshness (`fruit_quality`, n=500)** | **Accuracy / ROC-AUC** | **99.0% / 0.9984** |
-| **Visual Freshness (`fruit_quality`, n=500)** | **Precision / Recall / F1** | **98.42% / 99.60% / 0.9901** (`tp=249, fp=4, tn=246, fn=1`) |
+| **20-Dish Identification (`n=2,036`)** | **Top-1 / Top-3 Accuracy** | **91.16% / 96.95%** (`Macro-F1 0.9116`) |
+| **Sample Per-Dish Accuracy** | **Held-Out Splits** | Masala Dosa **97.5%**, Biryani **95.7%**, Salad **96.4%**, Cakes **95.5%**, Dal **93.6%**, Chole Bhature **93.6%**, Dhokla **93.2%**, Paneer **92.7%** |
+| **4-Category Classification (`n=2,036`)** | **Accuracy / Macro-F1** | **96.32% / 0.9459** (`Cooked 98%, Bakery 93%, Produce 98%, Dairy 88%`) |
+| **Visual Freshness (`fruit_quality`, n=500)** | **Accuracy / ROC-AUC** | **99.20% / 0.9985** |
+| **Visual Freshness (`fruit_quality`, n=500)** | **Precision / Recall / F1** | **98.81% / 99.60% / 0.9920** (`tp=249, fp=3, tn=247, fn=1`) |
 
 ![Food Vision CNN Diagnostics](./figures/food_vision_diagnostics.png)
 
 ---
 
 ## 6. Cloud Multimodal Gemini & Offline NLP Pipeline
-- **Cloud Path (`supabase/functions/ai-intake/index.ts`):** Calls Google **Gemini 2.5 Flash** (`responseMimeType: 'application/json'`, `temperature: 0.1`) with kitchen notes and tray photos when deployed with `GEMINI_API_KEY`.
-- **On-Device Vision + NLP Fallback (`frontend/src/lib/aiIntakeAssistant.ts`):** When no cloud API key is active, uploaded photos run live through **`MobileNetV3-Small` ONNX (`onnxruntime-web`)** for category identification + freshness triage, while free-text notes run through deterministic kitchen NLP extraction (`extractSurplusFromTextLocal`) for quantities, prep age, and Indian cuisine allergens (`paneer`/`curd`/`ghee` → `dairy`, `roti`/`naan`/`maida` → `gluten`, `cashew`/`kaju`/`korma` → `nuts`).
+- **Cloud Path (`supabase/functions/ai-intake/index.ts`):** Calls Google **Gemini 2.5 Flash** (`responseMimeType: 'application/json'`, `temperature: 0.1`) for rich text extraction when `GEMINI_API_KEY` is configured.
+- **Photo-First On-Device Vision + NLP (`frontend/src/lib/aiIntakeAssistant.ts`):** Whenever a tray photo is uploaded, ZeroWaste executes the **on-device 20-dish `MobileNetV3-Large` ONNX model (`onnxruntime-web`)** first with zero network image upload—naming the dish, picking storage/allergen/dietary defaults, and surfacing a visual freshness score—while deterministic kitchen NLP extraction (`extractSurplusFromTextLocal`) parses quantities, prep age, and free-text allergens (`paneer`/`curd`/`ghee` → `dairy`, `roti`/`naan`/`maida` → `gluten`, `cashew`/`kaju`/`korma` → `nuts`).
 
 ---
 
 ## 7. Ethical Compliance, Limitations & Responsible AI
-1. **Strict Scope Boundaries:** Neither the Vision CNN (`food_vision_v1.onnx`), Gemini intake assistant, nor the MLP expiry predictor certifies microbiological safety. Hard threshold eligibility (`evaluatePreliminaryScreening`), human donor review, and courier physical sign-off always override probabilistic hints.
-2. **Dataset Transparency:** Image classification and spoilage triage use real public datasets (`ethz/food101` + `Genius-Society/fruit_quality`), while expiry-risk probabilities use domain-calibrated Bengaluru network distributions (`25,000` Colab T4 GPU run). Produce freshness cues catch visible rot/mold/bruising and do not measure temperature, pH, or internal bacterial spoilage.
-3. **Privacy & Security:** Personal coordinates, contacts, and roles are guarded by Postgres RLS and server-side RPCs; image uploads are preprocessed in-browser or handled ephemerally without persisting tray photos in public storage buckets.
+1. **Strict Scope Boundaries:** Neither the 20-dish Vision CNN (`food_vision_v1.onnx`), Gemini intake assistant, nor the MLP expiry predictor certifies microbiological safety. Hard threshold eligibility (`evaluatePreliminaryScreening`), human donor review, and courier physical sign-off always override probabilistic hints.
+2. **Dataset Transparency:** Image classification and spoilage triage use real public datasets (`rajistics/indian_food_images`, `bharat-raghunathan/indian-foods-dataset`, `ethz/food101`, `Genius-Society/fruit_quality`), while expiry-risk probabilities use domain-calibrated Bengaluru network distributions (`25,000` Colab T4 GPU run). Produce freshness cues catch visible rot/mold/bruising and do not measure temperature, pH, or internal bacterial spoilage.
+3. **Privacy & Security:** Personal coordinates, contacts, and roles are guarded by Postgres RLS and server-side RPCs; tray images are processed locally inside the browser's ONNX WebAssembly runtime without uploading raw donor photos.
 
 ---
 
 ## 8. Open-Source & Dataset Citations
-- **Public Vision Datasets:** Bossard et al., *Food-101* (`ethz/food101` on Hugging Face); `Genius-Society/fruit_quality` (Hugging Face agricultural fresh/rotten quality benchmark).
+- **Public Vision Datasets:** `rajistics/indian_food_images` & `bharat-raghunathan/indian-foods-dataset` (Hugging Face Indian cuisine benchmarks); Bossard et al., *Food-101* (`ethz/food101` on Hugging Face); `Genius-Society/fruit_quality` (Hugging Face agricultural fresh/rotten quality benchmark).
 - **Frontend UI & Motion:** React 19, Vite 6, TypeScript, Tailwind CSS v4, `@base-ui/react`, `motion`, `@number-flow/react`, `lucide-react`, `sonner`, `zustand`.
 - **Geospatial Maps & Data:** OpenStreetMap tile contributors (`https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png`), Leaflet (`1.9.4`), `react-leaflet`, PostGIS (`Geography(Point, 4326)`).
-- **Backend & AI/ML:** Supabase (Postgres, Auth, Realtime, Edge Functions / Deno), PyTorch & `torchvision` (`MobileNetV3-Small`), ONNX & `onnxruntime-web`, Scikit-learn, Google Gemini 2.5 Flash API, Vitest & Testing Library.
+- **Backend & AI/ML:** Supabase (Postgres, Auth, Realtime, Edge Functions / Deno), PyTorch & `torchvision` (`MobileNetV3-Large`, `SpoilageRiskMLP`), ONNX & `onnxruntime-web`, Scikit-learn, Google Gemini 2.5 Flash API, Vitest & Testing Library.
