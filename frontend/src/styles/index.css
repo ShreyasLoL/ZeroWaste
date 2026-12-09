@@ -185,6 +185,64 @@
   animation: zw-pill-swap 180ms var(--ease-out) both;
 }
 
+@keyframes zw-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.zw-card-enter {
+  animation: zw-card-enter 220ms var(--ease-out) both;
+}
+
+.zw-hero-scrim {
+  background: linear-gradient(
+    90deg,
+    var(--zw-scrim-solid) 0%,
+    var(--zw-scrim-mid) 60%,
+    var(--zw-scrim-soft) 84%,
+    var(--zw-scrim-clear) 100%
+  );
+}
+
+/* Warm obsidian twilight cartography in dark mode for parchment map & Leaflet tiles */
+html[data-theme="dark"] .zw-hero-map-img {
+  filter: invert(0.91) hue-rotate(180deg) saturate(0.62) brightness(0.88) contrast(1.06);
+}
+
+html[data-theme="dark"] .zw-leaflet-map .leaflet-tile-pane {
+  filter: invert(0.91) hue-rotate(180deg) saturate(0.68) brightness(0.86) contrast(1.04);
+}
+
+html[data-theme="dark"] .zw-leaflet-map .leaflet-control-attribution {
+  background: rgba(31, 24, 25, 0.85) !important;
+  color: #c2b3b5 !important;
+}
+
+html[data-theme="dark"] .zw-leaflet-map .leaflet-control-attribution a {
+  color: #d9798c !important;
+}
+
+/* View Transitions circular theme switch */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -197,7 +255,8 @@
   .zw-hero-support-1,
   .zw-hero-support-2,
   .zw-hero-deco,
-  .zw-pill-swap {
+  .zw-pill-swap,
+  .zw-card-enter {
     animation: zw-fade-in 180ms ease 0ms both !important;
   }
 }

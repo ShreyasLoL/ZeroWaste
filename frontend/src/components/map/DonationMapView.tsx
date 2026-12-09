@@ -10,19 +10,19 @@ export function DonationMapView(props: DonationMapViewProps) {
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--zw-ink-muted)]">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#9B302B]" aria-hidden="true" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[var(--zw-error-fg)]" aria-hidden="true" />
             Urgent (&lt; 2h)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#79500D]" aria-hidden="true" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[var(--zw-review-fg)]" aria-hidden="true" />
             Soon (2–4h)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#702D3D]" aria-hidden="true" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[var(--zw-oxblood)]" aria-hidden="true" />
             Open (&gt; 4h)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#205638]" aria-hidden="true" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[var(--zw-success-fg)]" aria-hidden="true" />
             Your NGO
           </span>
         </div>

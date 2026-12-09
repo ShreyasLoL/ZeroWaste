@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#F0EBE3" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('zerowaste-theme-v1');
+          var dark =
+            saved === 'dark' ||
+            (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var theme = dark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#161112' : '#F0EBE3');
+        } catch (e) {}
+      })();
+    </script>
     <meta
       name="description"
       content="ZeroWaste connects institutional surplus food donors with nearby NGOs through time-sensitive coordination, preliminary safety screening, and explainable allocation matching."

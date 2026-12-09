@@ -27,7 +27,7 @@ export function Dialog({
       <BaseDialog.Portal>
         <BaseDialog.Backdrop
           className={clsx(
-            'fixed inset-0 z-50 bg-[#2C2425]/35 backdrop-blur-[1px]',
+            'fixed inset-0 z-50 bg-[var(--zw-backdrop)] backdrop-blur-[2px]',
             'transition-opacity duration-200 ease-[var(--ease-out)] data-[ending-style]:duration-150',
             'data-[starting-style]:opacity-0 data-[ending-style]:opacity-0',
           )}

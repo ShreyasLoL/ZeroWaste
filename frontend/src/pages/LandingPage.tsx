@@ -10,8 +10,8 @@ import {
 } from 'lucide-react';
 import { HeroMapRedistribution } from '@/components/graphics/HeroMapRedistribution';
 import { AuthDialog } from '@/components/layout/AuthDialog';
+import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
-import { Wordmark } from '@/components/layout/Wordmark';
 import type { OrganizationRole } from '@/types/domain';
 import { AllocationNetworkViz } from '@/components/visualization/AllocationNetworkViz';
 import { Badge } from '@/components/ui/Badge';
@@ -20,6 +20,7 @@ import { Panel } from '@/components/ui/Panel';
 import { TabPanel, Tabs } from '@/components/ui/Tabs';
 import { useLiveExpiryMonitor } from '@/hooks/useLiveClock';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
+import { playSoundCue } from '@/lib/soundEngine';
 import {
   EXCEPTIONAL_LIFECYCLE_STATES,
   PRIMARY_LIFECYCLE_STAGES,
@@ -91,6 +92,7 @@ export function LandingPage() {
   const [authRole, setAuthRole] = useState<OrganizationRole>('donor');
 
   const handleReplayStory = () => {
+    playSoundCue('step');
     setSelectedRouteIndex(null);
     setReplayNonce((n) => n + 1);
   };
@@ -158,10 +160,10 @@ export function LandingPage() {
             </div>
           )}
 
-          {/* Seamless parchment fade protecting left editorial typography without washing out the right map */}
+          {/* Seamless parchment/espresso fade protecting left editorial typography without washing out the right map */}
           <div
             aria-hidden="true"
-            className="hidden md:block pointer-events-none absolute inset-y-0 left-0 z-[1] w-[48%] bg-[linear-gradient(90deg,rgba(240,235,227,1)_0%,rgba(240,235,227,0.96)_60%,rgba(240,235,227,0.52)_84%,rgba(240,235,227,0)_100%)]"
+            className="hidden md:block pointer-events-none absolute inset-y-0 left-0 z-[1] w-[48%] zw-hero-scrim"
           />
 
           <div className="pointer-events-none relative z-10 mx-auto grid md:min-h-[620px] lg:min-h-[680px] max-w-[1440px] grid-cols-1 md:grid-cols-12 items-center px-4 pt-12 pb-8 sm:px-6 md:py-16 lg:px-10">
@@ -304,9 +306,10 @@ export function LandingPage() {
 
                 <Tabs
                   value={selectedStorageId}
-                  onValueChange={(next) =>
-                    setSelectedStorageId(next as (typeof STORAGE_WINDOWS)[number]['id'])
-                  }
+                  onValueChange={(next) => {
+                    playSoundCue('tap');
+                    setSelectedStorageId(next as (typeof STORAGE_WINDOWS)[number]['id']);
+                  }}
                   options={STORAGE_WINDOWS.map((w) => ({
                     value: w.id,
                     label: w.label,
@@ -381,6 +384,7 @@ export function LandingPage() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => {
+                          playSoundCue('tap');
                           setSelectedStageIdx(idx);
                           setSelectedExceptionIdx(null);
                         }}
@@ -413,7 +417,10 @@ export function LandingPage() {
                           key={exc.status}
                           type="button"
                           aria-pressed={active}
-                          onClick={() => setSelectedExceptionIdx(idx)}
+                          onClick={() => {
+                            playSoundCue('tap');
+                            setSelectedExceptionIdx(idx);
+                          }}
                           className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] cursor-pointer ${
                             active
                               ? 'border-[var(--zw-oxblood)] bg-[var(--zw-rose-wash)] text-[var(--zw-oxblood)]'
@@ -667,32 +674,11 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-[var(--zw-border)] bg-[var(--zw-surface)]">
-        <div className="mx-auto flex max-w-[1440px] flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4 py-8 sm:px-6 lg:px-10 text-[13px] text-[var(--zw-ink-muted)]">
-          <div className="flex items-center gap-4">
-            <Wordmark />
-            <span>Surplus food redistribution network · Live &amp; demo modes</span>
-          </div>
-          <nav className="flex flex-wrap gap-5" aria-label="Footer navigation">
-            <button
-              type="button"
-              onClick={() => openRoleAuth('signup', 'donor')}
-              className="hover:text-[var(--zw-ink)] cursor-pointer"
-            >
-              Register organization
-            </button>
-            <button
-              type="button"
-              onClick={() => openRoleAuth('signin', 'donor')}
-              className="hover:text-[var(--zw-ink)] cursor-pointer"
-            >
-              Sign in
-            </button>
-            <Link to="/intelligence" className="hover:text-[var(--zw-ink)]">How it works</Link>
-            <Link to="/network-lab" className="hover:text-[var(--zw-ink)]">Network lab</Link>
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter
+        variant="landing"
+        onOpenRegister={() => openRoleAuth('signup', 'donor')}
+        onOpenSignIn={() => openRoleAuth('signin', 'donor')}
+      />
 
       <AuthDialog
         open={authOpen}

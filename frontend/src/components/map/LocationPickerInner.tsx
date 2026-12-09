@@ -90,7 +90,7 @@ export function LocationPickerInner({
         </Button>
       </div>
 
-      <div className="relative h-[220px] w-full overflow-hidden rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-canvas)]">
+      <div className="zw-leaflet-map relative h-[220px] w-full overflow-hidden rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-canvas)]">
         <MapContainer
           center={[lat, lng]}
           zoom={13}

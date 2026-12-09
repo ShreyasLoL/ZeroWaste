@@ -68,9 +68,9 @@ export function App() {
         richColors
         toastOptions={{
           style: {
-            background: '#FAF7F2',
-            color: '#2C2425',
-            border: '1px solid #CFC4BB',
+            background: 'var(--zw-surface)',
+            color: 'var(--zw-ink)',
+            border: '1px solid var(--zw-border)',
             fontFamily: 'Manrope, system-ui, sans-serif',
           },
         }}

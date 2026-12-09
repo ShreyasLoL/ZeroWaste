@@ -103,6 +103,15 @@ describe('ZeroWaste rendered UI integration', () => {
     expect(replayButton).toBeInTheDocument();
     fireEvent.click(replayButton);
     expect(screen.getByText(/demonstration session ledger/i)).toBeInTheDocument();
+    expect(screen.getByText('Naila')).toBeInTheDocument();
+    expect(screen.getByText('R25EI031')).toBeInTheDocument();
+    expect(screen.getByText('Yumna')).toBeInTheDocument();
+    expect(screen.getByText('R25EI058')).toBeInTheDocument();
+    expect(screen.getByText('Shreyas')).toBeInTheDocument();
+    expect(screen.getByText('R25EI041')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /zerowaste github repository/i }),
+    ).toHaveAttribute('href', 'https://github.com/ShreyasLoL/ZeroWaste');
   });
 
   it('redirects unauthenticated visitors on /donor to landing with auth dialog open', async () => {

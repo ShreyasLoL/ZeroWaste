@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { clsx } from 'clsx';
+import { useThemeStore } from '@/hooks/useThemeStore';
 import {
   LivingNetworkEngine,
   type NetworkLayoutVariant,
@@ -28,6 +29,7 @@ export function LivingRedistributionNetwork({
   onTelemetry,
   className,
 }: LivingRedistributionNetworkProps) {
+  const theme = useThemeStore((s) => s.theme);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<LivingNetworkEngine | null>(null);
@@ -95,6 +97,7 @@ export function LivingRedistributionNetwork({
         density,
         layoutVariant,
         interactive,
+        theme,
         onTelemetry,
       });
     } catch {
@@ -153,9 +156,10 @@ export function LivingRedistributionNetwork({
       density,
       layoutVariant,
       interactive,
+      theme,
       onTelemetry,
     });
-  }, [seed, density, layoutVariant, interactive, onTelemetry]);
+  }, [seed, density, layoutVariant, interactive, theme, onTelemetry]);
 
   // Sync pause state
   useEffect(() => {

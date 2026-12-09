@@ -3,6 +3,7 @@ import { clsx } from 'clsx';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
+import { playSoundCue } from '@/lib/soundEngine';
 import {
   ALLERGEN_LABELS,
   CATEGORY_LABELS,
@@ -207,14 +208,17 @@ export function CreateDonationDialog({
       });
 
       if (donation.status === 'available') {
+        playSoundCue('success');
         toast.success(`Listed "${donation.title}" (${donation.totalServings} servings)`, {
           description: 'Eligible under preliminary screening rules and published to NGO feed.',
         });
       } else if (donation.status === 'requires_review') {
+        playSoundCue('alert');
         toast.warning(`"${donation.title}" flagged for manual review`, {
           description: 'Review holding duration or window before releasing to NGOs.',
         });
       } else {
+        playSoundCue('alert');
         toast.error(`"${donation.title}" marked ineligible`, {
           description: 'Did not pass configured preliminary storage/holding thresholds.',
         });
@@ -422,7 +426,12 @@ export function CreateDonationDialog({
               <Button
                 variant="primary"
                 onClick={() => {
-                  if (validateStep1()) setStep(2);
+                  if (validateStep1()) {
+                    playSoundCue('step');
+                    setStep(2);
+                  } else {
+                    playSoundCue('alert');
+                  }
                 }}
               >
                 Next: Storage &amp; allergens
@@ -548,7 +557,12 @@ export function CreateDonationDialog({
               <Button
                 variant="primary"
                 onClick={() => {
-                  if (validateStep2()) setStep(3);
+                  if (validateStep2()) {
+                    playSoundCue('step');
+                    setStep(3);
+                  } else {
+                    playSoundCue('alert');
+                  }
                 }}
               >
                 Next: Pickup &amp; screening preview

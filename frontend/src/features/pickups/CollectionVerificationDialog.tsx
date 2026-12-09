@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { playSoundCue } from '@/lib/soundEngine';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import type { CollectionVerificationChecklist } from '@/types/domain';
@@ -50,6 +51,7 @@ export function CollectionVerificationDialog({
         allergensConfirmed,
         verifierName: verifierName.trim(),
       });
+      playSoundCue('success');
       onOpenChange(false);
       setTemperatureChecked(false);
       setPackagingIntact(false);
@@ -79,7 +81,10 @@ export function CollectionVerificationDialog({
             <input
               type="checkbox"
               checked={temperatureChecked}
-              onChange={(e) => setTemperatureChecked(e.target.checked)}
+              onChange={(e) => {
+                if (e.target.checked) playSoundCue('step');
+                setTemperatureChecked(e.target.checked);
+              }}
               className="mt-0.5 h-4 w-4 accent-[var(--zw-oxblood)]"
             />
             <span>Core / surface holding temperature checked and acceptable for transport</span>
@@ -89,7 +94,10 @@ export function CollectionVerificationDialog({
             <input
               type="checkbox"
               checked={packagingIntact}
-              onChange={(e) => setPackagingIntact(e.target.checked)}
+              onChange={(e) => {
+                if (e.target.checked) playSoundCue('step');
+                setPackagingIntact(e.target.checked);
+              }}
               className="mt-0.5 h-4 w-4 accent-[var(--zw-oxblood)]"
             />
             <span>Containers sealed, uncontaminated, and loaded into insulated transport</span>
@@ -99,7 +107,10 @@ export function CollectionVerificationDialog({
             <input
               type="checkbox"
               checked={allergensConfirmed}
-              onChange={(e) => setAllergensConfirmed(e.target.checked)}
+              onChange={(e) => {
+                if (e.target.checked) playSoundCue('step');
+                setAllergensConfirmed(e.target.checked);
+              }}
               className="mt-0.5 h-4 w-4 accent-[var(--zw-oxblood)]"
             />
             <span>Allergen disclosure and reheating/handling instructions confirmed with kitchen staff</span>

@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { AuthDialog } from './AuthDialog';
+import { SiteFooter } from './SiteFooter';
+import { ThemeSoundControls } from './ThemeSoundControls';
 import { Wordmark } from './Wordmark';
 
 interface AppShellProps {
@@ -180,6 +182,7 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
+            <ThemeSoundControls />
             {isDemo && (
               <Badge tone="review" className="hidden md:inline-flex">
                 Demo mode
@@ -471,22 +474,7 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
         {children}
       </main>
 
-      <footer className="border-t border-[var(--zw-border)] bg-[var(--zw-surface)] py-5 px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 text-[12.5px] text-[var(--zw-ink-muted)]">
-          <span>ZeroWaste — Real-time surplus food redistribution</span>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link to="/" className="hover:text-[var(--zw-ink)]">
-              Overview
-            </Link>
-            <Link to="/intelligence" className="hover:text-[var(--zw-ink)]">
-              How it works
-            </Link>
-            <Link to="/network-lab" className="hover:text-[var(--zw-ink)]">
-              Network lab
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter variant="workspace" />
 
       <Dialog
         open={confirmResetOpen}

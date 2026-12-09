@@ -185,7 +185,7 @@ export function HeroMapRedistribution({
         perspective: '1100px',
         perspectiveOrigin: anchorMode === 'right' ? '72% 46%' : '50% 50%',
       }}
-      className={clsx('relative overflow-hidden select-none bg-[#F0EBE3]', className)}
+      className={clsx('relative overflow-hidden select-none bg-[var(--zw-canvas)]', className)}
     >
       {/* GPU-composited 3D/2D camera stage transforming ONLY the parchment street map */}
       <div
@@ -209,7 +209,7 @@ export function HeroMapRedistribution({
             aria-hidden="true"
             draggable={false}
             className={clsx(
-              'h-full w-full object-cover contrast-[1.03]',
+              'zw-hero-map-img h-full w-full object-cover contrast-[1.03] transition-[filter] duration-300',
               anchorMode === 'right' ? 'object-right' : 'object-center',
             )}
           />
@@ -223,10 +223,10 @@ export function HeroMapRedistribution({
         className="pointer-events-none absolute inset-0 block h-full w-full"
       />
 
-      {/* Soft top horizon parchment fade so the tilted 3D upper edge blends cleanly */}
+      {/* Soft top horizon fade so the tilted 3D upper edge blends cleanly */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#F0EBE3]/85 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[var(--zw-canvas)]/85 to-transparent"
       />
 
       {/* Top-right live story indicator during 3D intro, switching to cartographic legend in 2D */}
@@ -236,17 +236,17 @@ export function HeroMapRedistribution({
             key={activeSnapshot.storyStepLabel}
             className="zw-pill-swap inline-flex items-center gap-2 font-medium text-[var(--zw-ink)]"
           >
-            <span className="h-2 w-2 rounded-full bg-[#702D3D]" aria-hidden="true" />
+            <span className="h-2 w-2 rounded-full bg-[var(--zw-oxblood)]" aria-hidden="true" />
             {activeSnapshot.storyStepLabel}
           </span>
         ) : (
           <>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#702D3D] border border-[#FAF7F2]" aria-hidden="true" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[var(--zw-oxblood)] border border-[var(--zw-surface)]" aria-hidden="true" />
               Surplus kitchen
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full border-2 border-[#702D3D] bg-[#FAF7F2]" aria-hidden="true" />
+              <span className="h-2.5 w-2.5 rounded-full border-2 border-[var(--zw-oxblood)] bg-[var(--zw-surface)]" aria-hidden="true" />
               Need zone
             </span>
           </>
@@ -290,16 +290,16 @@ export function HeroMapRedistribution({
                   'group relative flex items-center justify-center rounded-full cursor-pointer transition-transform duration-150 ease-[var(--ease-out)] zw-pin-hover active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zw-oxblood)]',
                   node.kind === 'donor'
                     ? clsx(
-                        'h-4 w-4 border-2 border-[#FAF7F2] shadow-sm',
-                        isActiveSource ? 'bg-[#702D3D] scale-115' : 'bg-[#702D3D]/80',
+                        'h-4 w-4 border-2 border-[var(--zw-surface)] shadow-sm',
+                        isActiveSource ? 'bg-[var(--zw-oxblood)] scale-115' : 'bg-[var(--zw-oxblood)]/80',
                       )
                     : clsx(
                         'h-4 w-4 border-2 shadow-sm',
                         isArrivedTarget
-                          ? 'border-[#205638] bg-[#E2F0E4] scale-115'
+                          ? 'border-[var(--zw-success-fg)] bg-[var(--zw-success-bg)] scale-115'
                           : isActiveTarget
-                            ? 'border-[#702D3D] bg-[#FAF7F2] scale-110'
-                            : 'border-[#702D3D]/75 bg-[#FAF7F2]/90',
+                            ? 'border-[var(--zw-oxblood)] bg-[var(--zw-surface)] scale-110'
+                            : 'border-[var(--zw-oxblood)]/75 bg-[var(--zw-surface)]/90',
                       ),
                 )}
               />
@@ -312,17 +312,17 @@ export function HeroMapRedistribution({
                     ? 'bottom-full left-1/2 mb-1.5 -translate-x-1/2'
                     : 'top-full right-0 mt-1.5',
                   isActiveSource &&
-                    'border-[#702D3D]/50 bg-[#FAF7F2]/96 text-[#2C2425] shadow-[var(--zw-shadow-subtle)] opacity-100',
+                    'border-[var(--zw-oxblood)]/50 bg-[var(--zw-surface)]/96 text-[var(--zw-ink)] shadow-[var(--zw-shadow-subtle)] opacity-100',
                   isArrivedTarget &&
-                    'border-[#B8D8BD] bg-[#E2F0E4]/96 text-[#205638] shadow-[var(--zw-shadow-subtle)] opacity-100',
+                    'border-[var(--zw-success-border)] bg-[var(--zw-success-bg)]/96 text-[var(--zw-success-fg)] shadow-[var(--zw-shadow-subtle)] opacity-100',
                   isActiveTarget &&
                     !isArrivedTarget &&
-                    'border-[#C4A4AA] bg-[#FAF7F2]/96 text-[#702D3D] shadow-[var(--zw-shadow-subtle)] opacity-100',
+                    'border-[var(--zw-dusty-rose)] bg-[var(--zw-surface)]/96 text-[var(--zw-oxblood)] shadow-[var(--zw-shadow-subtle)] opacity-100',
                   !isActiveSource &&
                     !isActiveTarget &&
                     (isHovered
-                      ? 'border-[#702D3D]/40 bg-[#FAF7F2]/96 text-[#2C2425] shadow-[var(--zw-shadow-subtle)] opacity-100'
-                      : 'border-[#CFC4BB]/80 bg-[#FAF7F2]/82 text-[#675759] opacity-80'),
+                      ? 'border-[var(--zw-oxblood)]/40 bg-[var(--zw-surface)]/96 text-[var(--zw-ink)] shadow-[var(--zw-shadow-subtle)] opacity-100'
+                      : 'border-[var(--zw-border)]/80 bg-[var(--zw-surface)]/82 text-[var(--zw-ink-muted)] opacity-80'),
                 )}
               >
                 <span className="font-semibold">{node.shortLabel}</span>

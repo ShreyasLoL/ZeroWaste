@@ -4,6 +4,7 @@ import { Menu, X } from 'lucide-react';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ThemeSoundControls } from './ThemeSoundControls';
 import { Wordmark } from './Wordmark';
 
 interface SiteHeaderProps {
@@ -35,6 +36,7 @@ export function SiteHeader({ onOpenAuth }: SiteHeaderProps) {
         </nav>
 
         <div className="hidden md:flex items-center gap-2.5">
+          <ThemeSoundControls className="mr-1" />
           {profile ? (
             <>
               {profile.isDemo && <Badge tone="review">Demo mode</Badge>}
@@ -81,19 +83,22 @@ export function SiteHeader({ onOpenAuth }: SiteHeaderProps) {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          aria-expanded={mobileOpen}
-          aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] text-[var(--zw-ink)] md:hidden cursor-pointer"
-        >
-          {mobileOpen ? (
-            <X className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          )}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeSoundControls />
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-expanded={mobileOpen}
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] text-[var(--zw-ink)] cursor-pointer"
+          >
+            {mobileOpen ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (

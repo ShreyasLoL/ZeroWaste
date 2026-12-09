@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { clsx } from 'clsx';
 import { Pause, Play } from 'lucide-react';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
+import { playSoundCue } from '@/lib/soundEngine';
 import { computeNgoUsedServings } from '@/lib/lifecycle';
 import { evaluateRecommendation } from '@/lib/matching';
 import { formatInteger } from '@/lib/format';
@@ -182,10 +183,10 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
             aria-label="Schematic donor-to-NGO allocation network graph"
           >
             {/* Subtle column guides */}
-            <text x="165" y="26" textAnchor="middle" fill="#675759" fontSize="11" fontWeight="600">
+            <text x="165" y="26" textAnchor="middle" fill="var(--zw-ink-muted)" fontSize="11" fontWeight="600">
               DONOR SURPLUS SOURCES
             </text>
-            <text x="635" y="26" textAnchor="middle" fill="#675759" fontSize="11" fontWeight="600">
+            <text x="635" y="26" textAnchor="middle" fill="var(--zw-ink-muted)" fontSize="11" fontWeight="600">
               RECIPIENT NGO NODES
             </text>
 
@@ -205,6 +206,7 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
               const donorName = organizations.find((o) => o.id === edge.donorId)?.name ?? 'Donor';
               const ngoName = organizations.find((o) => o.id === edge.ngoId)?.name ?? 'NGO';
               const selectEdge = () => {
+                playSoundCue('tap');
                 setSelectedEdgeId(edge.id);
                 setSelectedNodeId(null);
               };
@@ -225,13 +227,13 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
                     id={`route-path-${edge.id}`}
                     d={d}
                     fill="none"
-                    stroke={edge.kind === 'active' ? '#702D3D' : '#C4A4AA'}
+                    stroke={edge.kind === 'active' ? 'var(--zw-oxblood)' : 'var(--zw-dusty-rose)'}
                     strokeWidth={isHighlighted ? 2.6 : edge.kind === 'active' ? 2 : 1.3}
                     strokeDasharray={edge.kind === 'candidate' ? '5 5' : undefined}
                     strokeOpacity={isHighlighted ? 1 : edge.kind === 'active' ? 0.85 : 0.72}
                   />
                   {edge.kind === 'active' && !motionPaused && (
-                    <circle r="3.2" fill="#702D3D">
+                    <circle r="3.2" fill="var(--zw-oxblood)">
                       <animateMotion dur="3.6s" repeatCount="indefinite" path={d} />
                     </circle>
                   )}
@@ -249,6 +251,7 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
               const selected = selectedNodeId === donor.id;
 
               const selectDonor = () => {
+                playSoundCue('tap');
                 setSelectedNodeId(donor.id);
                 setSelectedEdgeId(null);
               };
@@ -268,22 +271,22 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
                     cx={pos.x}
                     cy={pos.y}
                     r={selected ? 18 : 15}
-                    fill="#E8D9DC"
+                    fill="var(--zw-rose-wash)"
                     fillOpacity={selected ? 0.9 : 0.55}
                   />
                   <circle
                     cx={pos.x}
                     cy={pos.y}
                     r="10"
-                    fill="#702D3D"
-                    stroke="#FAF7F2"
+                    fill="var(--zw-oxblood)"
+                    stroke="var(--zw-surface)"
                     strokeWidth="2"
                   />
                   <text
                     x={pos.x - 20}
                     y={pos.y - 4}
                     textAnchor="end"
-                    fill="#2C2425"
+                    fill="var(--zw-ink)"
                     fontSize="12.5"
                     fontWeight="600"
                   >
@@ -293,7 +296,7 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
                     x={pos.x - 20}
                     y={pos.y + 12}
                     textAnchor="end"
-                    fill="#675759"
+                    fill="var(--zw-ink-muted)"
                     fontSize="11"
                   >
                     {openServings} open servings
@@ -311,6 +314,7 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
               const selected = selectedNodeId === ngo.id;
 
               const selectNgo = () => {
+                playSoundCue('tap');
                 setSelectedNodeId(ngo.id);
                 setSelectedEdgeId(null);
               };
@@ -330,22 +334,22 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
                     cx={pos.x}
                     cy={pos.y}
                     r={selected ? 18 : 15}
-                    fill="#D8D1C6"
+                    fill="var(--zw-surface-muted)"
                     fillOpacity={selected ? 0.85 : 0.5}
                   />
                   <circle
                     cx={pos.x}
                     cy={pos.y}
                     r="10"
-                    fill="#FAF7F2"
-                    stroke="#702D3D"
+                    fill="var(--zw-surface)"
+                    stroke="var(--zw-oxblood)"
                     strokeWidth="2.5"
                   />
                   <text
                     x={pos.x + 20}
                     y={pos.y - 4}
                     textAnchor="start"
-                    fill="#2C2425"
+                    fill="var(--zw-ink)"
                     fontSize="12.5"
                     fontWeight="600"
                   >
@@ -355,7 +359,7 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
                     x={pos.x + 20}
                     y={pos.y + 12}
                     textAnchor="start"
-                    fill="#675759"
+                    fill="var(--zw-ink-muted)"
                     fontSize="11"
                   >
                     {Math.max(0, cap - used)}/{cap} cap open

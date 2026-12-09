@@ -110,7 +110,7 @@ export default function DonationMapInner({
 
   return (
     <div className="space-y-2.5">
-      <div className="h-[340px] sm:h-[400px] w-full overflow-hidden rounded-[var(--zw-radius-control)] border border-[var(--zw-border)]">
+      <div className="zw-leaflet-map h-[340px] sm:h-[400px] w-full overflow-hidden rounded-[var(--zw-radius-control)] border border-[var(--zw-border)]">
         <MapContainer
           center={[ngoLat, ngoLng]}
           zoom={12}

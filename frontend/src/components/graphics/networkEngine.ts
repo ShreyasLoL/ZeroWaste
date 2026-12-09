@@ -14,6 +14,7 @@ export interface NetworkEngineOptions {
   density?: number; // 0.4 to 1.4
   layoutVariant?: NetworkLayoutVariant;
   interactive?: boolean;
+  theme?: 'light' | 'dark';
   onTelemetry?: (telemetry: NetworkTelemetry) => void;
 }
 
@@ -101,6 +102,7 @@ export class LivingNetworkEngine {
   private density: number;
   private layoutVariant: NetworkLayoutVariant;
   private interactive: boolean;
+  private theme: 'light' | 'dark' = 'light';
   private onTelemetry?: (telemetry: NetworkTelemetry) => void;
 
   private nodes: ClusterNode[] = [];
@@ -135,6 +137,7 @@ export class LivingNetworkEngine {
     this.density = options.density ?? 1;
     this.layoutVariant = options.layoutVariant ?? 'hero';
     this.interactive = options.interactive ?? true;
+    this.theme = options.theme ?? 'light';
     this.onTelemetry = options.onTelemetry;
 
     this.buildTopology();
@@ -157,6 +160,9 @@ export class LivingNetworkEngine {
     }
     if (typeof options.interactive === 'boolean') {
       this.interactive = options.interactive;
+    }
+    if (options.theme) {
+      this.theme = options.theme;
     }
     if (options.onTelemetry) {
       this.onTelemetry = options.onTelemetry;
@@ -626,16 +632,22 @@ export class LivingNetworkEngine {
         }
         ctx.closePath();
         ctx.lineWidth = 1;
+        const isDark = this.theme === 'dark';
         ctx.strokeStyle =
           basin.tone === 'rose'
-            ? `rgba(196, 164, 170, ${0.32 - ring * 0.07})`
-            : `rgba(181, 167, 156, ${0.42 - ring * 0.09})`;
+            ? isDark
+              ? `rgba(158, 104, 115, ${0.34 - ring * 0.07})`
+              : `rgba(196, 164, 170, ${0.32 - ring * 0.07})`
+            : isDark
+              ? `rgba(88, 70, 73, ${0.46 - ring * 0.09})`
+              : `rgba(181, 167, 156, ${0.42 - ring * 0.09})`;
         ctx.stroke();
       }
     }
 
     // 2. Compute edge control points once per frame
     const edgeCurves = this.edges.map((e) => this.getEdgeControlPoints(e));
+    const isDark = this.theme === 'dark';
 
     // 3. Draw organic spline routes
     for (let i = 0; i < this.edges.length; i++) {
@@ -647,14 +659,23 @@ export class LivingNetworkEngine {
       ctx.lineWidth = edge.weight > 0.8 ? 1.25 : 0.9;
       ctx.strokeStyle =
         edge.weight > 0.8
-          ? 'rgba(196, 164, 170, 0.58)'
-          : 'rgba(207, 196, 187, 0.72)';
+          ? isDark
+            ? 'rgba(217, 121, 140, 0.45)'
+            : 'rgba(196, 164, 170, 0.58)'
+          : isDark
+            ? 'rgba(88, 70, 73, 0.65)'
+            : 'rgba(207, 196, 187, 0.72)';
       ctx.stroke();
     }
 
     // 4. Draw directed particles with dusty rose trails & oxblood heads
     const activeCount = this.getActiveParticleLimit();
     const trailSteps = this.qualityTier === 'high' ? 6 : this.qualityTier === 'medium' ? 4 : 2;
+    const oxRgb: [number, number, number] = isDark ? [217, 121, 140] : [112, 45, 61];
+    const roseRgb: [number, number, number] = isDark ? [158, 104, 115] : [196, 164, 170];
+    const surfaceHex = isDark ? '#1F1819' : '#FAF7F2';
+    const oxbloodHex = isDark ? '#D9798C' : '#702D3D';
+    const hubStrokeHex = isDark ? '#C2B3B5' : '#675759';
 
     for (let i = 0; i < activeCount; i++) {
       const p = this.particles[i]!;
@@ -677,16 +698,16 @@ export class LivingNetworkEngine {
         const pt = sampleAt(p.progress - frac * p.trailSpan);
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, Math.max(0.7, p.size * (1 - frac * 0.65)), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(196, 164, 170, ${(1 - frac) * 0.52})`;
+        ctx.fillStyle = `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${(1 - frac) * 0.52})`;
         ctx.fill();
       }
 
-      // Head transitions smoothly from Oxblood (#702D3D) toward Dusty Rose on arrival
+      // Head transitions smoothly from Oxblood toward Dusty Rose on arrival
       const head = sampleAt(p.progress);
       const arrivalBlend = p.progress > 1.72 ? (p.progress - 1.72) / 0.28 : 0;
-      const r = Math.round(lerp(112, 196, arrivalBlend));
-      const g = Math.round(lerp(45, 164, arrivalBlend));
-      const b = Math.round(lerp(61, 170, arrivalBlend));
+      const r = Math.round(lerp(oxRgb[0], roseRgb[0], arrivalBlend));
+      const g = Math.round(lerp(oxRgb[1], roseRgb[1], arrivalBlend));
+      const b = Math.round(lerp(oxRgb[2], roseRgb[2], arrivalBlend));
       const alpha = lerp(0.92, 0.45, arrivalBlend);
 
       ctx.beginPath();
@@ -704,28 +725,28 @@ export class LivingNetworkEngine {
         // Outer halo
         ctx.beginPath();
         ctx.arc(x, y, node.radius + 5, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(112, 45, 61, 0.08)';
+        ctx.fillStyle = isDark ? 'rgba(217, 121, 140, 0.14)' : 'rgba(112, 45, 61, 0.08)';
         ctx.fill();
 
         ctx.beginPath();
         ctx.arc(x, y, node.radius, 0, Math.PI * 2);
-        ctx.fillStyle = '#702D3D';
+        ctx.fillStyle = oxbloodHex;
         ctx.fill();
         ctx.lineWidth = 1.5;
-        ctx.strokeStyle = '#FAF7F2';
+        ctx.strokeStyle = surfaceHex;
         ctx.stroke();
       } else if (node.kind === 'hub') {
         ctx.beginPath();
         ctx.arc(x, y, node.radius + 3, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(196, 164, 170, 0.55)';
+        ctx.strokeStyle = `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, 0.55)`;
         ctx.lineWidth = 1;
         ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(x, y, node.radius, 0, Math.PI * 2);
-        ctx.fillStyle = '#FAF7F2';
+        ctx.fillStyle = surfaceHex;
         ctx.fill();
-        ctx.strokeStyle = '#675759';
+        ctx.strokeStyle = hubStrokeHex;
         ctx.lineWidth = 1.25;
         ctx.stroke();
       } else {
@@ -734,22 +755,22 @@ export class LivingNetworkEngine {
           const pulseR = node.radius + (1 - node.arrivalPulse) * 14;
           ctx.beginPath();
           ctx.arc(x, y, pulseR, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(196, 164, 170, ${node.arrivalPulse * 0.65})`;
+          ctx.strokeStyle = `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${node.arrivalPulse * 0.65})`;
           ctx.lineWidth = 1.4;
           ctx.stroke();
         }
 
         ctx.beginPath();
         ctx.arc(x, y, node.radius + 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(196, 164, 170, 0.25)';
+        ctx.fillStyle = `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, 0.25)`;
         ctx.fill();
 
         ctx.beginPath();
         ctx.arc(x, y, node.radius, 0, Math.PI * 2);
-        ctx.fillStyle = '#FAF7F2';
+        ctx.fillStyle = surfaceHex;
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = '#702D3D';
+        ctx.strokeStyle = oxbloodHex;
         ctx.stroke();
       }
     }
