@@ -483,7 +483,7 @@ function phaseFromProgress(progress: number): { phase: DispatchPhase; label: str
 }
 
 const CYCLE_DURATION_SECONDS = 10.5;
-const INTRO_DURATION_SECONDS = 9.4;
+const INTRO_DURATION_SECONDS = 6.6;
 const PERSPECTIVE_PX = 1100;
 
 interface RealMapBlockSpec {
@@ -1125,11 +1125,11 @@ export class HeroMapEngine {
     const activePath = this.builtPaths[0]!;
     const routeStartSample = sampleRoadAtFraction(activePath, 0).sample;
     const corridor = MAP_CORRIDORS[0]!;
-    const mapOpacity = easeOutCubic(clamp01((t - 0.16) / 0.98));
-    const pillOpacity = easeOutCubic(clamp01((t - 0.95) / 0.50));
+    const mapOpacity = easeOutCubic(clamp01((t - 0.08) / 0.50));
+    const pillOpacity = easeOutCubic(clamp01((t - 0.45) / 0.35));
 
-    if (t < 1.35) {
-      // Act 0: Empty right canvas -> map fades in & 3D buildings extrude upward smoothly
+    if (t < 0.55) {
+      // Act 0: Empty right canvas -> map fades in & 3D buildings extrude upward briskly
       const startSample = sampleRoadAtFraction(this.introApproachPath, 0).sample;
       return {
         act: 'surplus_kitchen',
@@ -1147,16 +1147,16 @@ export class HeroMapEngine {
         vanBraking: false,
         vanMoving: false,
         loadFlash: 0,
-        surplusRingActive: t >= 1.0,
+        surplusRingActive: t >= 0.30,
         roadProgress: 0,
         focusPt: bistroPt,
         arrivalFrac: 0,
       };
     }
 
-    if (t < 2.85) {
-      // Act I: Close-up on Central Bistro; van glides up and brakes at the bay
-      const driveT = clamp01((t - 1.35) / 1.50);
+    if (t < 1.30) {
+      // Act I: Close-up on illuminated Central Bistro; van glides up and brakes at the bay
+      const driveT = clamp01((t - 0.55) / 0.75);
       const approachFrac = easeOutCubic(driveT);
       const vanSample = sampleRoadAtFraction(this.introApproachPath, approachFrac).sample;
       return {
@@ -1172,8 +1172,8 @@ export class HeroMapEngine {
         vanPos: { x: vanSample.x, y: vanSample.y },
         vanHeadingRad: vanSample.headingRad,
         vanVisible: true,
-        vanBraking: t >= 2.35,
-        vanMoving: t < 2.80,
+        vanBraking: t >= 1.05,
+        vanMoving: t < 1.27,
         loadFlash: 0,
         surplusRingActive: true,
         roadProgress: 0,
@@ -1182,9 +1182,9 @@ export class HeroMapEngine {
       };
     }
 
-    if (t < 3.55) {
+    if (t < 1.75) {
       // Act II-A: Fast loading handoff of 3 surplus crates into ZeroWaste van
-      const pickupFrac = clamp01((t - 2.85) / 0.70);
+      const pickupFrac = clamp01((t - 1.30) / 0.45);
       return {
         act: 'van_pickup',
         stepLabel: '2/3 · ZeroWaste pickup',
@@ -1208,9 +1208,9 @@ export class HeroMapEngine {
       };
     }
 
-    const driveProgress = smoothDriveProgress((t - 3.55) / 4.5);
+    const driveProgress = smoothDriveProgress((t - 1.75) / 3.60);
 
-    if (t < 4.65) {
+    if (t < 2.55) {
       // Act II-B: Van accelerates away along the street and exits the tight 3D shot
       const roadProg = driveProgress;
       const vanSample = sampleRoadAtFraction(activePath, roadProg).sample;
@@ -1242,15 +1242,15 @@ export class HeroMapEngine {
       };
     }
 
-    if (t < 6.25) {
-      // Act III: Fast, fluid 1.6s camera pull-out while vehicle maintains steady cruise speed
-      const pullFrac = clamp01((t - 4.65) / 1.60);
+    if (t < 3.85) {
+      // Act III: Fast, fluid 1.3s camera pull-out while vehicle maintains steady cruise speed
+      const pullFrac = clamp01((t - 2.55) / 1.30);
       const camWeight = 1 - easeInOutQuart(pullFrac);
       const roadProg = driveProgress;
       const vanSample = sampleRoadAtFraction(activePath, roadProg).sample;
       const departAnchor = sampleRoadAtFraction(
         activePath,
-        smoothDriveProgress((4.65 - 3.55) / 4.5),
+        smoothDriveProgress((2.55 - 1.75) / 3.60),
       ).sample;
       const remKm = Math.max(0, corridor.totalKm * (1 - roadProg));
       const focusStartX = lerp(bistroPt.x, departAnchor.x, 0.16);
@@ -1282,9 +1282,9 @@ export class HeroMapEngine {
     }
 
     // Act IV: Continuous cruise straight into Forest Green arrival in flat 2D city view
-    const roadProg = t < 8.05 ? driveProgress : 1;
+    const roadProg = t < 5.35 ? driveProgress : 1;
     const arriveSample = sampleRoadAtFraction(activePath, roadProg).sample;
-    const isArrived = t >= 8.05;
+    const isArrived = t >= 5.35;
     const remKm = Math.max(0, corridor.totalKm * (1 - roadProg));
     return {
       act: 'arrived_2d',
@@ -1307,7 +1307,7 @@ export class HeroMapEngine {
       surplusRingActive: false,
       roadProgress: roadProg,
       focusPt: { x: arriveSample.x, y: arriveSample.y },
-      arrivalFrac: isArrived ? clamp01((t - 8.05) / 1.35) : 0,
+      arrivalFrac: isArrived ? clamp01((t - 5.35) / 1.15) : 0,
     };
   }
 
@@ -1833,8 +1833,8 @@ export class HeroMapEngine {
   ): Array<{ building: MaquetteBuilding; depth: number; zTop: number; riseFrac: number }> {
     const baseScale = Math.max(this.width / MAP_IMAGE_WIDTH, this.height / MAP_IMAGE_HEIGHT);
     const items = this.maquetteBuildings.map((building, idx) => {
-      const riseStart = building.isHeroBistro ? 0.42 : 0.52 + (idx % 6) * 0.065;
-      const riseDur = building.isHeroBistro ? 0.68 : 0.62;
+      const riseStart = building.isHeroBistro ? 0.14 : 0.22 + (idx % 6) * 0.045;
+      const riseDur = building.isHeroBistro ? 0.42 : 0.38;
       const riseFrac = easeOutCubic(clamp01((setupTime - riseStart) / riseDur));
       const zTop = building.height * baseScale * 1.15 * extrudeScale * riseFrac;
       const cx = building.corners.reduce((s, c) => s + c.x, 0) / building.corners.length;
