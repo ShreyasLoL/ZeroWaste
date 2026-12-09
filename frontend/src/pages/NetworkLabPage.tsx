@@ -3,6 +3,7 @@ import { Pause, Play, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { LivingRedistributionNetwork } from '@/components/graphics/LivingRedistributionNetwork';
 import type { NetworkLayoutVariant, NetworkTelemetry } from '@/components/graphics/networkEngine';
+import { OptimizerBenchmarkPanel } from '@/features/benchmark/OptimizerBenchmarkPanel';
 import { Button } from '@/components/ui/Button';
 import { Panel } from '@/components/ui/Panel';
 import { Badge } from '@/components/ui/Badge';
@@ -166,6 +167,8 @@ export function NetworkLabPage() {
             </div>
           </Panel>
         </div>
+
+        <OptimizerBenchmarkPanel seed={seed} />
       </div>
     </AppShell>
   );

@@ -184,10 +184,14 @@ describe('ZeroWaste rendered UI integration', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('renders the Network Lab with reduced-motion static SVG fallback', () => {
+  it('renders the Network Lab with reduced-motion static SVG fallback and optimizer benchmark panel', () => {
     renderAt('/network-lab');
     expect(screen.getByRole('heading', { name: /living redistribution network lab/i })).toBeInTheDocument();
     expect(screen.getByText(/seed #4209/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /scale benchmark: 100 to 100k donations/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/greedy \(first-come\)/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/gale-shapley stable/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/min-cost max-flow/i).length).toBeGreaterThan(0);
   });
 
   it('executes donor creation, screening disclosure, NGO compatibility & over-allocation guard, and lifecycle progression', async () => {
