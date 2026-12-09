@@ -85,20 +85,48 @@ Detailed deployed `SpoilageRiskMLP` metrics:
 
 ---
 
-## 5. Multimodal Vision & Kitchen-Note AI Pipeline
-- **Cloud Path (`supabase/functions/ai-intake/index.ts`):** Calls Google **Gemini 2.5 Flash** (`responseMimeType: 'application/json'`, `temperature: 0.1`) with either kitchen text notes, attached food tray images (`image/jpeg`, `image/png`, `image/webp` up to 4 MB), or both. Strictly validates all returned enum values (`category`, `quantityUnit`, `storageCondition`, `allergens`, `dietaryTags`) server-side before returning to the donor form.
-- **Offline / Zero-Key Path (`extractSurplusFromTextLocal`):** Provides immediate rule-augmented extraction of weights (`kg`, `trays`, `boxes`, `portions`), estimated servings, holding durations, and common Indian cuisine allergens (`paneer`/`curd`/`ghee` → `dairy`, `roti`/`naan`/`maida` → `gluten`, `cashew`/`kaju`/`badam`/`korma` → `nuts`) whenever no API key is present, transparently warning if a photo requires a configured Vision key.
+## 5. On-Device Dual-Head Food Vision CNN (`MobileNetV3-Small` ONNX)
+
+To classify donor-uploaded surplus photos directly in the browser with zero API keys required (even in offline Demo Mode), we fine-tuned a multi-task **MobileNetV3-Small** computer vision network on **Google Colab NVIDIA L4 GPU** (`PyTorch 2.14.1+cu130`, `ml/train_food_vision_a100.py`).
+
+### 5.1 Real Public Hugging Face Datasets
+1. **Food Category Recognition (`ethz/food101`):** Streamed `2,400` balanced training photographs (`600` per class across `cooked_meals`, `bakery_pastry`, `fresh_produce`, `dairy_chilled`) and `600` held-out validation photographs (`150` per class).
+2. **Visual Freshness & Spoilage Triage (`Genius-Society/fruit_quality`):** Streamed `2,400` balanced training photographs (`1,200` fresh, `1,200` rotten across apples, bananas, cucumbers, okra, oranges, potatoes, tomatoes) and `500` held-out test photographs (`250` fresh, `250` rotten). Food-101 clean plated dishes contribute weighted soft-fresh regularization (`weight = 0.35`) so cooked/bakery items are not misclassified as rotten.
+
+### 5.2 Multi-Task Architecture & ONNX Deployment (`frontend/public/models/food_vision_v1.onnx`)
+- **Backbone:** `MobileNetV3-Small` (ImageNet-1K pretraining) → `576`-dim pooled embedding → shared `Linear(576, 128) + Hardswish + Dropout(0.20)` adapter → two heads:
+  - `category_head`: `Linear(128, 4)` trained with Cross-Entropy (`label_smoothing = 0.05`)
+  - `freshness_head`: `Linear(128, 1)` trained with BCEWithLogitsLoss
+- **Browser Export:** Single self-contained ONNX opset-17 graph (**`3.83 MB`**), verified at **`7.2e-7`** max numerical discrepancy against PyTorch (`foodVisionMeta.json`, `version: 2026.12.1-a100`), executed client-side via `onnxruntime-web/wasm`.
+
+### 5.3 Held-Out Evaluation Metrics (Google Colab NVIDIA L4 GPU)
+
+| Task / Dataset | Metric | Measured Result |
+|---|---|---|
+| **Food Category (`ethz/food101`, n=600)** | **Top-1 Accuracy** | **95.83%** (`Cooked 97%, Bakery 95%, Produce 99%, Dairy 92%`) |
+| **Food Category (`ethz/food101`, n=600)** | **Macro-F1** | **0.9583** |
+| **Visual Freshness (`fruit_quality`, n=500)** | **Accuracy / ROC-AUC** | **99.0% / 0.9984** |
+| **Visual Freshness (`fruit_quality`, n=500)** | **Precision / Recall / F1** | **98.42% / 99.60% / 0.9901** (`tp=249, fp=4, tn=246, fn=1`) |
+
+![Food Vision CNN Diagnostics](./figures/food_vision_diagnostics.png)
 
 ---
 
-## 6. Ethical Compliance, Limitations & Responsible AI
-1. **Strict Scope Boundaries:** Neither the Gemini intake assistant nor the MLP expiry predictor certifies microbiological safety. Hard threshold eligibility (`evaluatePreliminaryScreening`), human donor review, and courier physical sign-off always override probabilistic hints.
-2. **Dataset Transparency:** Both `PROJECT_PROPOSAL.md` and `TECHNICAL_REPORT.md` explicitly note that current training weights originate from domain-calibrated synthetic Bengaluru hub distributions (`25,000` Colab T4 GPU run / `12,000` local baseline) rather than private municipal inspection logs. Live production deployment allows logging anonymized outcome rows (`delivered` vs `expired`) to fine-tune calibration on real partner operations.
-3. **Privacy & Security:** Personal coordinates, contacts, and roles are guarded by Postgres RLS and server-side RPCs; image uploads are sized-capped and processed ephemerally without persisting tray photos in public storage buckets.
+## 6. Cloud Multimodal Gemini & Offline NLP Pipeline
+- **Cloud Path (`supabase/functions/ai-intake/index.ts`):** Calls Google **Gemini 2.5 Flash** (`responseMimeType: 'application/json'`, `temperature: 0.1`) with kitchen notes and tray photos when deployed with `GEMINI_API_KEY`.
+- **On-Device Vision + NLP Fallback (`frontend/src/lib/aiIntakeAssistant.ts`):** When no cloud API key is active, uploaded photos run live through **`MobileNetV3-Small` ONNX (`onnxruntime-web`)** for category identification + freshness triage, while free-text notes run through deterministic kitchen NLP extraction (`extractSurplusFromTextLocal`) for quantities, prep age, and Indian cuisine allergens (`paneer`/`curd`/`ghee` → `dairy`, `roti`/`naan`/`maida` → `gluten`, `cashew`/`kaju`/`korma` → `nuts`).
 
 ---
 
-## 7. Open-Source & Technology Citations
+## 7. Ethical Compliance, Limitations & Responsible AI
+1. **Strict Scope Boundaries:** Neither the Vision CNN (`food_vision_v1.onnx`), Gemini intake assistant, nor the MLP expiry predictor certifies microbiological safety. Hard threshold eligibility (`evaluatePreliminaryScreening`), human donor review, and courier physical sign-off always override probabilistic hints.
+2. **Dataset Transparency:** Image classification and spoilage triage use real public datasets (`ethz/food101` + `Genius-Society/fruit_quality`), while expiry-risk probabilities use domain-calibrated Bengaluru network distributions (`25,000` Colab T4 GPU run). Produce freshness cues catch visible rot/mold/bruising and do not measure temperature, pH, or internal bacterial spoilage.
+3. **Privacy & Security:** Personal coordinates, contacts, and roles are guarded by Postgres RLS and server-side RPCs; image uploads are preprocessed in-browser or handled ephemerally without persisting tray photos in public storage buckets.
+
+---
+
+## 8. Open-Source & Dataset Citations
+- **Public Vision Datasets:** Bossard et al., *Food-101* (`ethz/food101` on Hugging Face); `Genius-Society/fruit_quality` (Hugging Face agricultural fresh/rotten quality benchmark).
 - **Frontend UI & Motion:** React 19, Vite 6, TypeScript, Tailwind CSS v4, `@base-ui/react`, `motion`, `@number-flow/react`, `lucide-react`, `sonner`, `zustand`.
 - **Geospatial Maps & Data:** OpenStreetMap tile contributors (`https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png`), Leaflet (`1.9.4`), `react-leaflet`, PostGIS (`Geography(Point, 4326)`).
-- **Backend & AI/ML:** Supabase (Postgres, Auth, Realtime, Edge Functions / Deno), Google Gemini 2.5 Flash API (`generativelanguage.googleapis.com`), PyTorch & Scikit-learn (Colab GPU pipeline), Vitest & Testing Library.
+- **Backend & AI/ML:** Supabase (Postgres, Auth, Realtime, Edge Functions / Deno), PyTorch & `torchvision` (`MobileNetV3-Small`), ONNX & `onnxruntime-web`, Scikit-learn, Google Gemini 2.5 Flash API, Vitest & Testing Library.

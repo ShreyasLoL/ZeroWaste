@@ -18,12 +18,15 @@ zerowaste/
 │   │   │   └── visualization/ # Network allocation graph
 │   │   ├── features/          # Donation intake (+ AI Quick-Fill), safety screening, compatibility + ML expiry risk, pickup verification
 │   │   ├── hooks/             # Zustand store (usePlatformStore) + live expiry clock
-│   │   ├── lib/               # Screening, lifecycle, Haversine matching, optimizer, Gemini/NLP AI intake, MLP expiry-risk model
-│   │   │   └── models/        # Serialized MLP weights & scaler (`spoilageRiskWeights.json`)
+│   │   ├── lib/               # Screening, lifecycle, Haversine matching, optimizer, Gemini/NLP AI intake, MLP expiry-risk & ONNX Vision models
+│   │   │   └── models/        # Serialized MLP weights (`spoilageRiskWeights.json`) & Vision metadata (`foodVisionMeta.json`)
 │   │   ├── mocks/             # Seeded Bengaluru organizations, donations, allocations, pickups
 │   │   ├── services/          # PlatformServiceContract boundary (MockPlatformService & SupabasePlatformService)
 │   │   └── styles/tokens.css  # Parchment & Oxblood visual design tokens
-├── ml/                        # Expiry-risk MLP dataset/trainer (`train_local_baseline.mjs`) & Colab GPU notebook (`train_spoilage_risk_colab.ipynb`)
+├── frontend/public/
+│   ├── models/                # Self-contained MobileNetV3-Small ONNX (`food_vision_v1.onnx`, 3.83 MB)
+│   └── ort/                   # Self-hosted `onnxruntime-web` WASM runtime files for offline inference
+├── ml/                        # Expiry-risk MLP trainer (`train_local_baseline.mjs`, Colab notebook) & Vision CNN trainer (`train_food_vision_a100.py`)
 ├── supabase/
 │   ├── functions/ai-intake/   # Deno Edge Function calling Gemini 2.5 Flash (Vision + structured JSON extraction)
 │   └── migrations/            # Postgres schema, RLS policies, atomic RPCs, role onboarding migration
@@ -31,7 +34,8 @@ zerowaste/
     ├── ARCHITECTURE.md
     ├── PROJECT_PROPOSAL.md
     ├── TECHNICAL_REPORT.md
-    └── USER_FLOW.md
+    ├── USER_FLOW.md
+    └── figures/               # Colab GPU diagnostic plots (`spoilage_model_diagnostics.png`, `food_vision_diagnostics.png`)
 ```
 
 ---
