@@ -30,22 +30,26 @@ const TIER_META: Record<
 
 export function ExpiryRiskCard({
   prediction,
+  variant = 'card',
   className,
 }: {
   prediction: ExpiryRiskPrediction;
+  variant?: 'card' | 'inline';
   className?: string;
 }) {
   const tierMeta = TIER_META[prediction.tier];
   const meta = getSpoilageModelMetadata();
 
   return (
-    <div
+    <section
       className={clsx(
-        'space-y-3 rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)]/70 p-4',
+        variant === 'inline'
+          ? 'border-t border-[var(--zw-border)] pt-5 space-y-3.5'
+          : 'space-y-3 rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)]/70 p-4',
         className,
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--zw-border)] pb-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--zw-ink)]">
@@ -72,16 +76,16 @@ export function ExpiryRiskCard({
 
       {prediction.topDrivers.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[var(--zw-ink-muted)]">
-            Top model drivers
+          <div className="text-[12px] font-medium text-[var(--zw-ink-muted)]">
+            Primary risk drivers
           </div>
-          <ul className="space-y-1.5">
+          <ul className="divide-y divide-[var(--zw-border)]/70 border-y border-[var(--zw-border)]/70">
             {prediction.topDrivers.map((driver) => {
               const increases = driver.direction === 'increases_risk';
               return (
                 <li
                   key={driver.key}
-                  className="flex items-center justify-between gap-2 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)]/80 px-2.5 py-1.5 text-[12px]"
+                  className="flex items-center justify-between gap-2 py-2 text-[12.5px]"
                 >
                   <span className="inline-flex items-center gap-1.5 text-[var(--zw-ink)]">
                     {increases ? (
@@ -107,7 +111,7 @@ export function ExpiryRiskCard({
         </div>
       )}
 
-      <div className="border-t border-[var(--zw-border)] pt-2.5 text-[11px] text-[var(--zw-ink-muted)] space-y-1">
+      <div className="pt-1 text-[11px] text-[var(--zw-ink-muted)] space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
           <span>
             MLP {meta.architecture.join('→')} · v{prediction.modelVersion}
@@ -117,9 +121,9 @@ export function ExpiryRiskCard({
           </span>
         </div>
         <p>
-          Predictive risk estimate to prioritize dispatch; food safety remains governed by deterministic rules and physical check.
+          Predictive dispatch aid only; food safety remains governed by rules and physical check.
         </p>
       </div>
-    </div>
+    </section>
   );
 }
