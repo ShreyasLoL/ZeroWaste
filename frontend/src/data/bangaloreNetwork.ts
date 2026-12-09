@@ -497,8 +497,8 @@ function buildSeededNgos(): BangaloreOrgSeed[] {
         idx % 3 === 0
           ? ['vegetarian', 'vegan']
           : idx % 3 === 1
-            ? ['vegetarian', 'no_pork', 'halal']
-            : ['vegetarian'];
+            ? ['vegetarian', 'halal_friendly', 'jain_friendly']
+            : ['vegetarian', 'gluten_free'];
 
       const avoidedAllergens: Allergen[] =
         idx % 5 === 0 ? ['nuts'] : idx % 7 === 0 ? ['shellfish'] : [];
@@ -575,7 +575,7 @@ const SAMPLE_DISHES: Array<{
     storage: 'hot_held_above_60c',
     requiresColdChain: false,
     allergens: [],
-    dietaryTags: ['vegetarian', 'vegan', 'no_pork'],
+    dietaryTags: ['vegetarian', 'vegan', 'jain_friendly'],
   },
   {
     title: 'Fresh market tomatoes & greens crates',
@@ -591,7 +591,7 @@ const SAMPLE_DISHES: Array<{
     storage: 'ambient_dry',
     requiresColdChain: false,
     allergens: [],
-    dietaryTags: ['vegetarian', 'vegan', 'halal'],
+    dietaryTags: ['vegetarian', 'vegan', 'halal_friendly'],
   },
 ];
 
