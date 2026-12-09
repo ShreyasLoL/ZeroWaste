@@ -724,6 +724,7 @@ export class HeroMapEngine {
   private lastTs = 0;
   private elapsed = 0;
   private paused = false;
+  private completed = false;
 
   private storyMode: 'intro_3d' | 'network_2d';
   private introTimer = 0;
@@ -782,6 +783,7 @@ export class HeroMapEngine {
     if (reduced && this.storyMode === 'intro_3d') {
       this.storyMode = 'network_2d';
       this.roadProgress = 0.28;
+      this.completed = true;
       this.emitCameraFrame();
       this.emitDispatchState(true);
       this.render();
@@ -803,6 +805,7 @@ export class HeroMapEngine {
     this.activeRouteIndex = 0;
     this.roadProgress = 0;
     this.paused = false;
+    this.completed = false;
     this.lastCameraIdentity = false;
     this.emitCameraFrame();
     this.emitDispatchState(true);
@@ -819,14 +822,19 @@ export class HeroMapEngine {
     this.activeRouteIndex = safeIdx;
     this.routeTimer = 0.25;
     this.roadProgress = 0;
+    this.completed = false;
     this.emitCameraFrame();
     this.emitDispatchState(true);
     this.render();
+    if (!this.paused && !this.reducedMotion && this.rafId === null) {
+      this.lastTs = performance.now();
+      this.loop(this.lastTs);
+    }
   }
 
   public setPaused(paused: boolean): void {
     this.paused = paused;
-    if (!paused && this.rafId === null) {
+    if (!paused && !this.completed && this.rafId === null) {
       this.lastTs = performance.now();
       this.loop(this.lastTs);
     }
@@ -850,7 +858,7 @@ export class HeroMapEngine {
     this.emitCameraFrame();
     this.emitDispatchState(true);
     this.render();
-    if (!this.paused && this.rafId === null) {
+    if (!this.paused && !this.completed && this.rafId === null) {
       this.lastTs = performance.now();
       this.loop(this.lastTs);
     }
@@ -1213,7 +1221,7 @@ export class HeroMapEngine {
   }
 
   private loop = (now: number): void => {
-    if (this.paused) {
+    if (this.paused || this.completed) {
       this.rafId = null;
       return;
     }
@@ -1229,13 +1237,16 @@ export class HeroMapEngine {
     if (this.storyMode === 'intro_3d') {
       this.introTimer += dt;
       if (this.introTimer >= INTRO_DURATION_SECONDS) {
-        this.storyMode = 'network_2d';
-        this.activeRouteIndex = 1;
-        this.routeTimer = 0;
-        this.roadProgress = 0;
-      } else {
-        this.roadProgress = this.getIntroSample().roadProgress;
+        this.introTimer = INTRO_DURATION_SECONDS;
+        this.roadProgress = 1;
+        this.completed = true;
+        this.emitCameraFrame();
+        this.emitDispatchState(true);
+        this.render();
+        this.rafId = null;
+        return;
       }
+      this.roadProgress = this.getIntroSample().roadProgress;
       this.emitCameraFrame();
       this.emitDispatchState(false);
       this.render();
@@ -1245,9 +1256,13 @@ export class HeroMapEngine {
 
     this.routeTimer += dt;
     if (this.routeTimer >= CYCLE_DURATION_SECONDS) {
-      this.routeTimer -= CYCLE_DURATION_SECONDS;
-      this.activeRouteIndex = (this.activeRouteIndex + 1) % MAP_CORRIDORS.length;
-      this.roadProgress = 0;
+      this.routeTimer = CYCLE_DURATION_SECONDS;
+      this.roadProgress = 1;
+      this.completed = true;
+      this.emitDispatchState(true);
+      this.render();
+      this.rafId = null;
+      return;
     }
 
     const cycleFrac = this.routeTimer / CYCLE_DURATION_SECONDS;
