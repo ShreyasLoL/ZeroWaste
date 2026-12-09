@@ -50,13 +50,25 @@ import {
   predictDonationExpiryRisk,
   type ExpiryRiskPrediction,
 } from '@/lib/spoilageRiskModel';
-import { playSoundCue } from '@/lib/soundEngine';
 import type {
   Allocation,
   DonationCategory,
   Pickup,
   VehicleType,
 } from '@/types/domain';
+
+const COURIER_STORAGE_KEY = 'zerowaste-last-courier-v1';
+
+function readStoredCourierName(): string {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem(COURIER_STORAGE_KEY) || 'Ananya Menon';
+    }
+  } catch {
+    // Ignore storage access errors in restricted/headless contexts
+  }
+  return 'Ananya Menon';
+}
 
 export function NgoDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -85,7 +97,6 @@ export function NgoDashboardPage() {
 
   const tab = searchParams.get('tab') ?? 'feed';
   const setTab = (next: string) => {
-    playSoundCue('tap');
     const p = new URLSearchParams(searchParams);
     p.set('tab', next);
     setSearchParams(p, { replace: true });
@@ -95,6 +106,7 @@ export function NgoDashboardPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<DonationCategory | 'all'>('all');
+  const [sortBy, setSortBy] = useState<'match' | 'urgent' | 'nearest' | 'risk'>('match');
   const [hideAvoidedAllergens, setHideAvoidedAllergens] = useState(false);
   const [selectedDonationId, setSelectedDonationId] = useState<string | null>(null);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
@@ -110,7 +122,7 @@ export function NgoDashboardPage() {
   const [vehicleType, setVehicleType] = useState<VehicleType>(
     activeNgo.hasColdChainTransport ? 'insulated_van' : 'sedan_totes',
   );
-  const [courierName, setCourierName] = useState('Ananya Menon');
+  const [courierName, setCourierName] = useState(readStoredCourierName);
   const [containersCount, setContainersCount] = useState('2');
 
   // Collection & Distribution dialogs
@@ -165,17 +177,6 @@ export function NgoDashboardPage() {
     });
   }, [recommendations, donations, organizations, categoryFilter, hideAvoidedAllergens, searchQuery]);
 
-  const selectedRec =
-    filteredRecommendations.find((r) => r.donationId === selectedDonationId) ??
-    filteredRecommendations[0] ??
-    null;
-  const selectedDonation = selectedRec
-    ? donations.find((d) => d.id === selectedRec.donationId) ?? null
-    : null;
-  const selectedDonor = selectedDonation
-    ? organizations.find((o) => o.id === selectedDonation.donorId)
-    : undefined;
-
   const ngoOrganizations = useMemo(
     () => organizations.filter((o) => o.role === 'ngo'),
     [organizations],
@@ -191,6 +192,38 @@ export function NgoDashboardPage() {
     }
     return map;
   }, [filteredRecommendations, donations, organizations, ngoOrganizations, nowMs]);
+
+  const sortedRecommendations = useMemo(() => {
+    if (sortBy === 'match') return filteredRecommendations;
+    const list = [...filteredRecommendations];
+    list.sort((a, b) => {
+      if (sortBy === 'nearest') {
+        return a.schematicDistanceKm - b.schematicDistanceKm;
+      }
+      if (sortBy === 'urgent') {
+        const donA = donations.find((d) => d.id === a.donationId);
+        const donB = donations.find((d) => d.id === b.donationId);
+        const expA = donA ? new Date(donA.expiresAt).getTime() : Number.MAX_SAFE_INTEGER;
+        const expB = donB ? new Date(donB.expiresAt).getTime() : Number.MAX_SAFE_INTEGER;
+        return expA - expB;
+      }
+      const riskA = expiryRisksByDonationId.get(a.donationId)?.riskPct ?? 0;
+      const riskB = expiryRisksByDonationId.get(b.donationId)?.riskPct ?? 0;
+      return riskB - riskA;
+    });
+    return list;
+  }, [filteredRecommendations, sortBy, donations, expiryRisksByDonationId]);
+
+  const selectedRec =
+    sortedRecommendations.find((r) => r.donationId === selectedDonationId) ??
+    sortedRecommendations[0] ??
+    null;
+  const selectedDonation = selectedRec
+    ? donations.find((d) => d.id === selectedRec.donationId) ?? null
+    : null;
+  const selectedDonor = selectedDonation
+    ? organizations.find((o) => o.id === selectedDonation.donorId)
+    : undefined;
 
   const selectedRisk = selectedDonation
     ? expiryRisksByDonationId.get(selectedDonation.id) ??
@@ -248,7 +281,6 @@ export function NgoDashboardPage() {
       allocations,
     );
     if (!check.valid) {
-      playSoundCue('alert');
       setReserveError(check.error ?? 'Invalid allocation quantity.');
       return false;
     }
@@ -263,7 +295,6 @@ export function NgoDashboardPage() {
         notes: reserveNotes,
       });
       setReserveNotes('');
-      playSoundCue('success');
       toast.success(`Reserved ${requested} servings from "${selectedDonation.title}"`, {
         action: {
           label: 'Schedule pickup',
@@ -272,7 +303,6 @@ export function NgoDashboardPage() {
       });
       return true;
     } catch (err) {
-      playSoundCue('alert');
       const msg = err instanceof Error ? err.message : 'Unable to reserve allocation.';
       setReserveError(msg);
       toast.error(msg);
@@ -293,6 +323,7 @@ export function NgoDashboardPage() {
         ).toISOString()
       : new Date(Date.now() + 30 * 60_000).toISOString();
     setPickupTime(toDatetimeLocalValue(defaultTime));
+    setContainersCount(String(Math.max(1, Math.ceil(alc.allocatedServings / 25))));
     setPickupError(null);
     setScheduleTarget(alc);
   };
@@ -301,7 +332,7 @@ export function NgoDashboardPage() {
     <AppShell workspaceRole="ngo">
       <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         {isDemo && (
-          <DemoBanner contextLabel="Demo workspace: distance and compatibility rankings are running on sample local records in your browser." />
+          <DemoBanner contextLabel="Distance and compatibility rankings are running on local sample records in your browser." />
         )}
 
         {/* NGO Profile & Capacity Strip */}
@@ -399,6 +430,17 @@ export function NgoDashboardPage() {
                     </option>
                   ))}
                 </select>
+                <select
+                  aria-label="Sort available donations"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as 'match' | 'urgent' | 'nearest' | 'risk')}
+                  className="h-10 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 text-[13.5px] text-[var(--zw-ink)]"
+                >
+                  <option value="match">Best match</option>
+                  <option value="urgent">Expiring soon</option>
+                  <option value="nearest">Nearest</option>
+                  <option value="risk">Highest risk</option>
+                </select>
                 {(activeNgo.avoidedAllergens?.length ?? 0) > 0 && (
                   <label className="inline-flex h-10 items-center gap-2 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 text-[13px] cursor-pointer">
                     <input
@@ -420,7 +462,6 @@ export function NgoDashboardPage() {
                     type="button"
                     aria-pressed={feedViewMode === 'list'}
                     onClick={() => {
-                      playSoundCue('tap');
                       setFeedViewMode('list');
                     }}
                     className={clsx(
@@ -437,7 +478,6 @@ export function NgoDashboardPage() {
                     type="button"
                     aria-pressed={feedViewMode === 'map'}
                     onClick={() => {
-                      playSoundCue('tap');
                       setFeedViewMode('map');
                     }}
                     className={clsx(
@@ -455,7 +495,7 @@ export function NgoDashboardPage() {
 
               {feedViewMode === 'map' ? (
                 <DonationMapView
-                  donations={filteredRecommendations
+                  donations={sortedRecommendations
                     .map((rec) => donations.find((d) => d.id === rec.donationId))
                     .filter((d): d is NonNullable<typeof d> => Boolean(d))}
                   organizations={organizations}
@@ -473,14 +513,29 @@ export function NgoDashboardPage() {
                     }
                   }}
                 />
-              ) : filteredRecommendations.length === 0 ? (
+              ) : sortedRecommendations.length === 0 ? (
                 <EmptyState
                   title="No matching eligible donations"
-                  description="All currently eligible donations may already be allocated, or try clearing your category filter."
+                  description="All currently eligible donations may already be allocated, or try clearing your active filters."
+                  action={
+                    searchQuery.trim() || categoryFilter !== 'all' || hideAvoidedAllergens ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setCategoryFilter('all');
+                          setHideAvoidedAllergens(false);
+                        }}
+                      >
+                        Clear filters
+                      </Button>
+                    ) : undefined
+                  }
                 />
               ) : (
                 <div className="space-y-2.5">
-                  {filteredRecommendations.map((rec) => {
+                  {sortedRecommendations.map((rec) => {
                     const don = donations.find((d) => d.id === rec.donationId);
                     if (!don) return null;
                     const donor = organizations.find((o) => o.id === don.donorId);
@@ -500,10 +555,10 @@ export function NgoDashboardPage() {
                           }
                         }}
                         className={clsx(
-                          'w-full text-left rounded-[var(--zw-radius-card)] border p-4 transition-[background-color,border-color] duration-150 cursor-pointer space-y-2.5',
+                          'w-full text-left rounded-[var(--zw-radius-card)] border p-4 transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.992] cursor-pointer space-y-2.5',
                           selected
                             ? 'border-[var(--zw-oxblood)] bg-[var(--zw-surface)] ring-1 ring-[var(--zw-oxblood)]/25'
-                            : 'border-[var(--zw-border)] bg-[var(--zw-surface)]/80 hover:bg-[var(--zw-surface)]',
+                            : 'border-[var(--zw-border)] bg-[var(--zw-surface)]/80 hover:border-[var(--zw-border-strong)] hover:bg-[var(--zw-surface)]',
                         )}
                       >
                         <div className="flex items-start justify-between gap-3">
@@ -527,26 +582,21 @@ export function NgoDashboardPage() {
 
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] pt-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <Badge tone="oxblood">
-                              {don.remainingServings} / {don.totalServings} servings open
-                            </Badge>
-                            {riskPred && (
-                              <Badge
-                                tone={
-                                  riskPred.tier === 'critical'
-                                    ? 'error'
-                                    : riskPred.tier === 'elevated'
-                                      ? 'review'
-                                      : 'success'
-                                }
-                              >
-                                {riskPred.tier === 'critical'
-                                  ? `Critical risk · ${riskPred.riskPct}%`
-                                  : riskPred.tier === 'elevated'
-                                    ? `Elevated risk · ${riskPred.riskPct}%`
-                                    : `Low risk · ${riskPred.riskPct}%`}
-                              </Badge>
-                            )}
+                            <span className="font-semibold tabular-nums text-[var(--zw-ink)]">
+                              {don.remainingServings}/{don.totalServings} servings
+                            </span>
+                            {riskPred &&
+                              (riskPred.tier === 'critical' || riskPred.tier === 'elevated' ? (
+                                <Badge tone={riskPred.tier === 'critical' ? 'error' : 'review'}>
+                                  {riskPred.tier === 'critical'
+                                    ? `Critical risk · ${riskPred.riskPct}%`
+                                    : `Elevated risk · ${riskPred.riskPct}%`}
+                                </Badge>
+                              ) : (
+                                <span className="text-[var(--zw-ink-muted)] tabular-nums">
+                                  Low risk · {riskPred.riskPct}%
+                                </span>
+                              ))}
                             {don.allergens.length > 0 && (
                               <Badge
                                 tone={avoidedClash.length > 0 ? 'error' : 'review'}
@@ -849,7 +899,6 @@ export function NgoDashboardPage() {
                             size="sm"
                             onClick={async () => {
                               await completeAllocation(alc.id);
-                              playSoundCue('success');
                               toast.success('Allocation lifecycle marked completed.');
                             }}
                           >
@@ -902,19 +951,55 @@ export function NgoDashboardPage() {
                 courierName,
                 insulatedContainersCount: Number(containersCount) || 1,
               });
-              playSoundCue('success');
+              try {
+                if (typeof window !== 'undefined' && window.localStorage && courierName.trim()) {
+                  window.localStorage.setItem(COURIER_STORAGE_KEY, courierName.trim());
+                }
+              } catch {
+                // Ignore storage write errors
+              }
               toast.success('Pickup dispatch scheduled.');
               setScheduleTarget(null);
             } catch (err) {
-              playSoundCue('alert');
               setPickupError(err instanceof Error ? err.message : 'Unable to schedule pickup.');
             }
           }}
         >
           <div>
-            <label htmlFor="pickup-time" className="block text-[13px] font-semibold">
-              Scheduled arrival
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="pickup-time" className="block text-[13px] font-semibold">
+                Scheduled arrival
+              </label>
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                {[
+                  { label: '+20m', mins: 20 },
+                  { label: '+45m', mins: 45 },
+                  { label: '+1h', mins: 60 },
+                ].map((eta) => (
+                  <button
+                    key={eta.label}
+                    type="button"
+                    onClick={() => {
+                      const targetDon = donations.find((d) => d.id === scheduleTarget?.donationId);
+                      const rawMs = Date.now() + eta.mins * 60_000;
+                      let clampedMs = rawMs;
+                      if (targetDon) {
+                        const startMs = new Date(targetDon.pickupWindowStart).getTime();
+                        const endMs = new Date(targetDon.pickupWindowEnd).getTime();
+                        if (Number.isFinite(startMs) && Number.isFinite(endMs)) {
+                          const maxMs = Math.max(startMs, endMs - 5 * 60_000);
+                          clampedMs = Math.max(startMs, Math.min(rawMs, maxMs));
+                        }
+                      }
+                      setPickupTime(toDatetimeLocalValue(new Date(clampedMs).toISOString()));
+                    }}
+                    className="min-h-[26px] rounded-full border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-2.5 text-[11.5px] font-medium text-[var(--zw-ink-muted)] transition-[border-color,color,transform] duration-150 ease-[var(--ease-out)] hover:border-[var(--zw-oxblood)] hover:text-[var(--zw-ink)] active:scale-[0.97] cursor-pointer"
+                  >
+                    {eta.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <input
               id="pickup-time"
               type="datetime-local"
@@ -1026,7 +1111,6 @@ export function NgoDashboardPage() {
             e.preventDefault();
             if (!unsuccessfulTarget) return;
             await markPickupUnsuccessful(unsuccessfulTarget.id, unsuccessfulReason);
-            playSoundCue('alert');
             toast.warning('Pickup marked unsuccessful.');
             setUnsuccessfulTarget(null);
             setUnsuccessfulReason('');
@@ -1093,7 +1177,6 @@ export function NgoDashboardPage() {
               parsedServings,
               distributionNotes,
             );
-            playSoundCue('success');
             toast.success('Distribution logged.');
             setDistributeTarget(null);
           }}
