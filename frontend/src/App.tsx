@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { RequireRole, RoleRedirect } from '@/components/layout/RouteGuard';
+import { SiteFooter } from '@/components/layout/SiteFooter';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/EmptyState';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
@@ -37,21 +38,24 @@ function RouteLoadingFallback() {
 
 function NotFoundPage() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--zw-canvas)] px-4 text-center">
-      <h1 className="font-serif text-[40px] font-semibold text-[var(--zw-ink)]">
-        Route not found
-      </h1>
-      <p className="mt-2 max-w-md text-[15px] text-[var(--zw-ink-muted)]">
-        The requested ZeroWaste route does not exist. Return to the redistribution network overview or open a role portal.
-      </p>
-      <div className="mt-6 flex gap-3">
-        <Link to="/">
-          <Button variant="primary">Return home</Button>
-        </Link>
-        <Link to="/ngo">
-          <Button variant="secondary">Open NGO feed</Button>
-        </Link>
+    <div className="min-h-screen flex flex-col bg-[var(--zw-canvas)]">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-12 text-center">
+        <h1 className="font-serif text-[40px] font-semibold text-[var(--zw-ink)]">
+          Route not found
+        </h1>
+        <p className="mt-2 max-w-md text-[15px] text-[var(--zw-ink-muted)]">
+          The requested ZeroWaste route does not exist. Return to the redistribution network overview or open your workspace.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link to="/">
+            <Button variant="primary">Return home</Button>
+          </Link>
+          <Link to="/app">
+            <Button variant="secondary">Open workspace</Button>
+          </Link>
+        </div>
       </div>
+      <SiteFooter variant="workspace" />
     </div>
   );
 }

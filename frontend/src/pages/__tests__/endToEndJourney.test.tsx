@@ -8,6 +8,7 @@ vi.mock('@number-flow/react', () => ({
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
+import { useThemeStore } from '@/hooks/useThemeStore';
 import { RequireRole, RoleRedirect } from '@/components/layout/RouteGuard';
 import { LandingPage } from '@/pages/LandingPage';
 import { DonorDashboardPage } from '@/pages/DonorDashboardPage';
@@ -55,6 +56,8 @@ beforeEach(() => {
     })),
   );
   usePlatformStore.getState().resetDemoState();
+  useThemeStore.getState().setTheme('light');
+  useThemeStore.setState({ soundEnabled: true });
 });
 
 afterEach(() => {
@@ -112,6 +115,29 @@ describe('ZeroWaste rendered UI integration', () => {
     expect(
       screen.getByRole('link', { name: /zerowaste github repository/i }),
     ).toHaveAttribute('href', 'https://github.com/ShreyasLoL/ZeroWaste');
+  });
+
+  it('toggles theme mode and sound preference with localStorage persistence', () => {
+    renderAt('/');
+
+    const toDarkBtn = screen.getAllByRole('button', { name: /switch to dark mode/i })[0]!;
+    fireEvent.click(toDarkBtn);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem('zerowaste-theme-v1')).toBe('dark');
+
+    const toLightBtn = screen.getAllByRole('button', { name: /switch to light mode/i })[0]!;
+    fireEvent.click(toLightBtn);
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem('zerowaste-theme-v1')).toBe('light');
+
+    const muteBtn = screen.getAllByRole('button', { name: /mute interface sounds/i })[0]!;
+    fireEvent.click(muteBtn);
+    expect(window.localStorage.getItem('zerowaste-sound-v1')).toBe('0');
+
+    const unmuteBtn = screen.getAllByRole('button', { name: /enable interface sounds/i })[0]!;
+    expect(unmuteBtn).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(unmuteBtn);
+    expect(window.localStorage.getItem('zerowaste-sound-v1')).toBe('1');
   });
 
   it('redirects unauthenticated visitors on /donor to landing with auth dialog open', async () => {

@@ -45,6 +45,7 @@ import {
 } from '@/lib/format';
 import { computeNgoUsedServings, validateAllocationRequest } from '@/lib/lifecycle';
 import { computeRecommendationsForNgo } from '@/lib/matching';
+import { playSoundCue } from '@/lib/soundEngine';
 import type {
   Allocation,
   DonationCategory,
@@ -79,6 +80,7 @@ export function NgoDashboardPage() {
 
   const tab = searchParams.get('tab') ?? 'feed';
   const setTab = (next: string) => {
+    playSoundCue('tap');
     const p = new URLSearchParams(searchParams);
     p.set('tab', next);
     setSearchParams(p, { replace: true });
@@ -220,6 +222,7 @@ export function NgoDashboardPage() {
       allocations,
     );
     if (!check.valid) {
+      playSoundCue('alert');
       setReserveError(check.error ?? 'Invalid allocation quantity.');
       return false;
     }
@@ -234,6 +237,7 @@ export function NgoDashboardPage() {
         notes: reserveNotes,
       });
       setReserveNotes('');
+      playSoundCue('success');
       toast.success(`Reserved ${requested} servings from "${selectedDonation.title}"`, {
         action: {
           label: 'Schedule pickup',
@@ -242,6 +246,7 @@ export function NgoDashboardPage() {
       });
       return true;
     } catch (err) {
+      playSoundCue('alert');
       const msg = err instanceof Error ? err.message : 'Unable to reserve allocation.';
       setReserveError(msg);
       toast.error(msg);
@@ -388,7 +393,10 @@ export function NgoDashboardPage() {
                   <button
                     type="button"
                     aria-pressed={feedViewMode === 'list'}
-                    onClick={() => setFeedViewMode('list')}
+                    onClick={() => {
+                      playSoundCue('tap');
+                      setFeedViewMode('list');
+                    }}
                     className={clsx(
                       'inline-flex h-8.5 items-center gap-1.5 rounded-[calc(var(--zw-radius-control)-2px)] px-2.5 text-[13px] font-medium transition-colors cursor-pointer',
                       feedViewMode === 'list'
@@ -402,7 +410,10 @@ export function NgoDashboardPage() {
                   <button
                     type="button"
                     aria-pressed={feedViewMode === 'map'}
-                    onClick={() => setFeedViewMode('map')}
+                    onClick={() => {
+                      playSoundCue('tap');
+                      setFeedViewMode('map');
+                    }}
                     className={clsx(
                       'inline-flex h-8.5 items-center gap-1.5 rounded-[calc(var(--zw-radius-control)-2px)] px-2.5 text-[13px] font-medium transition-colors cursor-pointer',
                       feedViewMode === 'map'
@@ -791,6 +802,7 @@ export function NgoDashboardPage() {
                             size="sm"
                             onClick={async () => {
                               await completeAllocation(alc.id);
+                              playSoundCue('success');
                               toast.success('Allocation lifecycle marked completed.');
                             }}
                           >
@@ -843,9 +855,11 @@ export function NgoDashboardPage() {
                 courierName,
                 insulatedContainersCount: Number(containersCount) || 1,
               });
+              playSoundCue('success');
               toast.success('Pickup dispatch scheduled.');
               setScheduleTarget(null);
             } catch (err) {
+              playSoundCue('alert');
               setPickupError(err instanceof Error ? err.message : 'Unable to schedule pickup.');
             }
           }}
@@ -965,6 +979,7 @@ export function NgoDashboardPage() {
             e.preventDefault();
             if (!unsuccessfulTarget) return;
             await markPickupUnsuccessful(unsuccessfulTarget.id, unsuccessfulReason);
+            playSoundCue('alert');
             toast.warning('Pickup marked unsuccessful.');
             setUnsuccessfulTarget(null);
             setUnsuccessfulReason('');
@@ -1031,6 +1046,7 @@ export function NgoDashboardPage() {
               parsedServings,
               distributionNotes,
             );
+            playSoundCue('success');
             toast.success('Distribution logged.');
             setDistributeTarget(null);
           }}

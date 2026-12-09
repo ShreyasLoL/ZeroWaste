@@ -29,6 +29,7 @@ import { ScreeningPanel } from '@/features/donations/ScreeningPanel';
 import { CollectionVerificationDialog } from '@/features/pickups/CollectionVerificationDialog';
 import { useLiveExpiryMonitor } from '@/hooks/useLiveClock';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
+import { playSoundCue } from '@/lib/soundEngine';
 import {
   ALLERGEN_LABELS,
   CATEGORY_LABELS,
@@ -99,6 +100,7 @@ export function DonorDashboardPage() {
 
   const tab = searchParams.get('tab') ?? 'active';
   const setTab = (next: string) => {
+    playSoundCue('tap');
     const p = new URLSearchParams(searchParams);
     p.set('tab', next);
     setSearchParams(p, { replace: true });
@@ -596,6 +598,7 @@ export function DonorDashboardPage() {
                               'Physical core temperature verified; cleared for NGO feed.',
                           });
                           setReviewNotes('');
+                          playSoundCue('success');
                           toast.success('Listing cleared to NGO discovery feed.');
                         }}
                       >
@@ -615,6 +618,7 @@ export function DonorDashboardPage() {
                               'Withheld after manual temperature check.',
                           });
                           setReviewNotes('');
+                          playSoundCue('alert');
                           toast.info('Listing marked ineligible.');
                         }}
                       >
@@ -846,6 +850,7 @@ export function DonorDashboardPage() {
               onClick={async () => {
                 if (!cancelTarget) return;
                 await cancelDonation(cancelTarget.id, cancelReason);
+                playSoundCue('alert');
                 toast.info(`Cancelled "${cancelTarget.title}".`);
                 setCancelTarget(null);
                 setCancelReason('');
