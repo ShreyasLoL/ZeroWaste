@@ -42,7 +42,7 @@ export function IntelligencePage() {
 
   const contractPreview = {
     endpoint: 'POST /v1/matching/recommend',
-    mode: 'simulated_deterministic_heuristic (FastAPI contract ready)',
+    mode: 'explainable_7_factor_scorer + on_device_ml',
     ngo_id: activeNgo.id,
     recommendations: sampleRecommendations.map((r) => ({
       donation_id: r.donationId,
@@ -60,7 +60,7 @@ export function IntelligencePage() {
   return (
     <AppShell workspaceRole="network">
       <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
-        <DemoBanner contextLabel="Topology positions are schematic (non-geographic). Recommendations currently use deterministic client heuristics matching the planned FastAPI intelligence contract." />
+        <DemoBanner contextLabel="Topology graph positions are schematic; Vision CNN and Expiry-Risk MLP metrics below are loaded live from the exported model artifacts." />
 
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -71,7 +71,7 @@ export function IntelligencePage() {
               Decision-support architecture keeping deterministic screening rules, explainable compatibility ranking, and constrained multi-recipient optimization strictly separated.
             </p>
           </div>
-          <Badge tone="info">FastAPI Integration Ready</Badge>
+          <Badge tone="oxblood">On-Device ML + Live Rules</Badge>
         </div>
 
         <AllocationNetworkViz />
@@ -84,7 +84,7 @@ export function IntelligencePage() {
               Vision &amp; NLP extraction
             </h2>
             <p className="text-[13.5px] leading-[1.6] text-[var(--zw-ink-muted)]">
-              Gemini 2.5 Flash (+ offline kitchen NLP fallback) pre-fills dish weights, storage mode, and Indian-cuisine allergens from notes or tray photos for donor confirmation.
+              On-device 20-dish MobileNetV3-Large Vision CNN, Gemini 2.5 Flash, and offline kitchen NLP draft dish weights, storage mode, and allergens for explicit donor confirmation.
             </p>
           </Panel>
 

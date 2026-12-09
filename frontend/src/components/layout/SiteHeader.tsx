@@ -33,6 +33,9 @@ export function SiteHeader({ onOpenAuth }: SiteHeaderProps) {
           <a href="#impact" className="transition-colors duration-150 hover:text-[var(--zw-ink)]">
             Safety & matching
           </a>
+          <Link to="/intelligence" className="transition-colors duration-150 hover:text-[var(--zw-ink)]">
+            AI &amp; models
+          </Link>
         </nav>
 
         <div className="hidden md:flex items-center gap-2.5">
@@ -125,6 +128,13 @@ export function SiteHeader({ onOpenAuth }: SiteHeaderProps) {
             >
               Safety & matching
             </a>
+            <Link
+              to="/intelligence"
+              onClick={() => setMobileOpen(false)}
+              className="py-1.5 text-[var(--zw-ink)]"
+            >
+              AI &amp; models
+            </Link>
             <div className="mt-2 grid grid-cols-2 gap-2.5 pt-2 border-t border-[var(--zw-border)]">
               {profile ? (
                 <Link
