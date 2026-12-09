@@ -15,6 +15,8 @@ export interface HeroCameraFrame {
   cssTransform: string;
   tiltFactor: number;
   pinsOpacity: number;
+  mapOpacity: number;
+  pillOpacity: number;
   isIdentity: boolean;
 }
 
@@ -481,7 +483,7 @@ function phaseFromProgress(progress: number): { phase: DispatchPhase; label: str
 }
 
 const CYCLE_DURATION_SECONDS = 10.5;
-const INTRO_DURATION_SECONDS = 8.4;
+const INTRO_DURATION_SECONDS = 9.4;
 const PERSPECTIVE_PX = 1100;
 
 interface RealMapBlockSpec {
@@ -687,6 +689,9 @@ interface IntroStateSample {
   phaseLabel: string;
   remainingKmLabel: string;
   camWeight: number;
+  mapOpacity: number;
+  pillOpacity: number;
+  setupTime: number;
   vanPos: Vec2;
   vanHeadingRad: number;
   vanVisible: boolean;
@@ -736,7 +741,7 @@ export class HeroMapEngine {
   private ambientFractions = [0.22, 0.58, 0.14, 0.72];
   private lastEmitTs = 0;
   private lastEmittedKey = '';
-  private lastCameraIdentity = false;
+  private lastFrameSig = '';
 
   constructor(canvas: HTMLCanvasElement, options: HeroMapEngineOptions = {}) {
     const ctx = canvas.getContext('2d', { alpha: true });
@@ -959,7 +964,7 @@ export class HeroMapEngine {
     this.roadProgress = 0;
     this.paused = false;
     this.completed = false;
-    this.lastCameraIdentity = false;
+    this.lastFrameSig = '';
     this.emitCameraFrame();
     this.emitDispatchState(true);
     this.render();
@@ -1120,10 +1125,38 @@ export class HeroMapEngine {
     const activePath = this.builtPaths[0]!;
     const routeStartSample = sampleRoadAtFraction(activePath, 0).sample;
     const corridor = MAP_CORRIDORS[0]!;
+    const mapOpacity = easeOutCubic(clamp01((t - 0.16) / 0.98));
+    const pillOpacity = easeOutCubic(clamp01((t - 0.95) / 0.50));
 
-    if (t < 1.8) {
+    if (t < 1.35) {
+      // Act 0: Empty right canvas -> map fades in & 3D buildings extrude upward smoothly
+      const startSample = sampleRoadAtFraction(this.introApproachPath, 0).sample;
+      return {
+        act: 'surplus_kitchen',
+        stepLabel: '1/3 · Restaurant surplus',
+        phase: 'surplus_logged',
+        phaseLabel: 'Central Bistro · 45 unserved meals logged',
+        remainingKmLabel: `${corridor.totalKm.toFixed(1)} km route`,
+        camWeight: 1,
+        mapOpacity,
+        pillOpacity,
+        setupTime: t,
+        vanPos: { x: startSample.x, y: startSample.y },
+        vanHeadingRad: startSample.headingRad,
+        vanVisible: false,
+        vanBraking: false,
+        vanMoving: false,
+        loadFlash: 0,
+        surplusRingActive: t >= 1.0,
+        roadProgress: 0,
+        focusPt: bistroPt,
+        arrivalFrac: 0,
+      };
+    }
+
+    if (t < 2.85) {
       // Act I: Close-up on Central Bistro; van glides up and brakes at the bay
-      const driveT = clamp01((t - 0.2) / 1.6);
+      const driveT = clamp01((t - 1.35) / 1.50);
       const approachFrac = easeOutCubic(driveT);
       const vanSample = sampleRoadAtFraction(this.introApproachPath, approachFrac).sample;
       return {
@@ -1133,11 +1166,14 @@ export class HeroMapEngine {
         phaseLabel: 'Central Bistro · 45 unserved meals logged',
         remainingKmLabel: `${corridor.totalKm.toFixed(1)} km route`,
         camWeight: 1,
+        mapOpacity,
+        pillOpacity,
+        setupTime: t,
         vanPos: { x: vanSample.x, y: vanSample.y },
         vanHeadingRad: vanSample.headingRad,
-        vanVisible: t >= 0.15,
-        vanBraking: t >= 1.25,
-        vanMoving: t >= 0.2 && t < 1.75,
+        vanVisible: true,
+        vanBraking: t >= 2.35,
+        vanMoving: t < 2.80,
         loadFlash: 0,
         surplusRingActive: true,
         roadProgress: 0,
@@ -1146,9 +1182,9 @@ export class HeroMapEngine {
       };
     }
 
-    if (t < 2.5) {
+    if (t < 3.55) {
       // Act II-A: Fast loading handoff of 3 surplus crates into ZeroWaste van
-      const pickupFrac = clamp01((t - 1.8) / 0.7);
+      const pickupFrac = clamp01((t - 2.85) / 0.70);
       return {
         act: 'van_pickup',
         stepLabel: '2/3 · ZeroWaste pickup',
@@ -1156,6 +1192,9 @@ export class HeroMapEngine {
         phaseLabel: 'ZeroWaste van loading insulated crates',
         remainingKmLabel: `${corridor.totalKm.toFixed(1)} km route`,
         camWeight: 1,
+        mapOpacity,
+        pillOpacity,
+        setupTime: t,
         vanPos: bistroPt,
         vanHeadingRad: routeStartSample.headingRad,
         vanVisible: true,
@@ -1169,9 +1208,9 @@ export class HeroMapEngine {
       };
     }
 
-    const driveProgress = smoothDriveProgress((t - 2.5) / 4.5);
+    const driveProgress = smoothDriveProgress((t - 3.55) / 4.5);
 
-    if (t < 3.7) {
+    if (t < 4.65) {
       // Act II-B: Van accelerates away along the street and exits the tight 3D shot
       const roadProg = driveProgress;
       const vanSample = sampleRoadAtFraction(activePath, roadProg).sample;
@@ -1183,6 +1222,9 @@ export class HeroMapEngine {
         phaseLabel: 'ZeroWaste van departing for East Ridge Zone',
         remainingKmLabel: `${remKm.toFixed(1)} km left`,
         camWeight: 1,
+        mapOpacity,
+        pillOpacity,
+        setupTime: t,
         vanPos: { x: vanSample.x, y: vanSample.y },
         vanHeadingRad: vanSample.headingRad,
         vanVisible: true,
@@ -1200,15 +1242,15 @@ export class HeroMapEngine {
       };
     }
 
-    if (t < 5.4) {
-      // Act III: Fast, fluid 1.7s camera pull-out while vehicle maintains steady cruise speed
-      const pullFrac = clamp01((t - 3.7) / 1.7);
+    if (t < 6.25) {
+      // Act III: Fast, fluid 1.6s camera pull-out while vehicle maintains steady cruise speed
+      const pullFrac = clamp01((t - 4.65) / 1.60);
       const camWeight = 1 - easeInOutQuart(pullFrac);
       const roadProg = driveProgress;
       const vanSample = sampleRoadAtFraction(activePath, roadProg).sample;
       const departAnchor = sampleRoadAtFraction(
         activePath,
-        smoothDriveProgress((3.7 - 2.5) / 4.5),
+        smoothDriveProgress((4.65 - 3.55) / 4.5),
       ).sample;
       const remKm = Math.max(0, corridor.totalKm * (1 - roadProg));
       const focusStartX = lerp(bistroPt.x, departAnchor.x, 0.16);
@@ -1220,6 +1262,9 @@ export class HeroMapEngine {
         phaseLabel: 'Heading toward East Ridge need zone',
         remainingKmLabel: `${remKm.toFixed(1)} km left`,
         camWeight,
+        mapOpacity,
+        pillOpacity,
+        setupTime: t,
         vanPos: { x: vanSample.x, y: vanSample.y },
         vanHeadingRad: vanSample.headingRad,
         vanVisible: true,
@@ -1237,9 +1282,9 @@ export class HeroMapEngine {
     }
 
     // Act IV: Continuous cruise straight into Forest Green arrival in flat 2D city view
-    const roadProg = t < 7.0 ? driveProgress : 1;
+    const roadProg = t < 8.05 ? driveProgress : 1;
     const arriveSample = sampleRoadAtFraction(activePath, roadProg).sample;
-    const isArrived = t >= 7.0;
+    const isArrived = t >= 8.05;
     const remKm = Math.max(0, corridor.totalKm * (1 - roadProg));
     return {
       act: 'arrived_2d',
@@ -1250,6 +1295,9 @@ export class HeroMapEngine {
         : 'Reaching East Ridge need zone',
       remainingKmLabel: isArrived ? '0.0 km · Delivered' : `${remKm.toFixed(1)} km left`,
       camWeight: 0,
+      mapOpacity,
+      pillOpacity,
+      setupTime: t,
       vanPos: { x: arriveSample.x, y: arriveSample.y },
       vanHeadingRad: arriveSample.headingRad,
       vanVisible: false,
@@ -1259,7 +1307,7 @@ export class HeroMapEngine {
       surplusRingActive: false,
       roadProgress: roadProg,
       focusPt: { x: arriveSample.x, y: arriveSample.y },
-      arrivalFrac: isArrived ? clamp01((t - 7.0) / 1.4) : 0,
+      arrivalFrac: isArrived ? clamp01((t - 8.05) / 1.35) : 0,
     };
   }
 
@@ -1267,12 +1315,15 @@ export class HeroMapEngine {
     if (!this.onCameraChange) return;
 
     if (this.storyMode === 'network_2d' || this.builtPaths.length === 0) {
-      if (!this.lastCameraIdentity) {
-        this.lastCameraIdentity = true;
+      const sig = 'identity:1:1';
+      if (this.lastFrameSig !== sig) {
+        this.lastFrameSig = sig;
         this.onCameraChange({
           cssTransform: '',
           tiltFactor: 0,
           pinsOpacity: 1,
+          mapOpacity: 1,
+          pillOpacity: 1,
           isIdentity: true,
         });
       }
@@ -1282,19 +1333,22 @@ export class HeroMapEngine {
     const intro = this.getIntroSample();
     const cam = this.getCameraParams(intro);
     if (cam.camWeight < 0.002) {
-      if (!this.lastCameraIdentity) {
-        this.lastCameraIdentity = true;
+      const sig = `identity:${intro.mapOpacity.toFixed(3)}:${intro.pillOpacity.toFixed(3)}`;
+      if (this.lastFrameSig !== sig) {
+        this.lastFrameSig = sig;
         this.onCameraChange({
           cssTransform: '',
           tiltFactor: 0,
           pinsOpacity: 1,
+          mapOpacity: intro.mapOpacity,
+          pillOpacity: intro.pillOpacity,
           isIdentity: true,
         });
       }
       return;
     }
 
-    this.lastCameraIdentity = false;
+    this.lastFrameSig = '';
     const rotXDeg = (cam.rotXRad * 180) / Math.PI;
     const rotZDeg = (cam.rotZRad * 180) / Math.PI;
     const cssTransform = `translate3d(${cam.targetX.toFixed(2)}px, ${cam.targetY.toFixed(2)}px, 0) rotateX(${rotXDeg.toFixed(2)}deg) rotateZ(${rotZDeg.toFixed(2)}deg) scale(${cam.zoom.toFixed(4)}) translate3d(${(-cam.focusX).toFixed(2)}px, ${(-cam.focusY).toFixed(2)}px, 0)`;
@@ -1303,6 +1357,8 @@ export class HeroMapEngine {
       cssTransform,
       tiltFactor: cam.camWeight,
       pinsOpacity: clamp01((0.35 - cam.camWeight) / 0.35),
+      mapOpacity: intro.mapOpacity,
+      pillOpacity: intro.pillOpacity,
       isIdentity: false,
     });
   }
@@ -1773,26 +1829,33 @@ export class HeroMapEngine {
   private sortBuildingsByDepth(
     cam: ActiveCameraParams,
     extrudeScale: number,
-  ): Array<{ building: MaquetteBuilding; depth: number; zTop: number }> {
+    setupTime = 10,
+  ): Array<{ building: MaquetteBuilding; depth: number; zTop: number; riseFrac: number }> {
     const baseScale = Math.max(this.width / MAP_IMAGE_WIDTH, this.height / MAP_IMAGE_HEIGHT);
-    const items = this.maquetteBuildings.map((building) => {
-      const zTop = building.height * baseScale * 1.15 * extrudeScale;
+    const items = this.maquetteBuildings.map((building, idx) => {
+      const riseStart = building.isHeroBistro ? 0.42 : 0.52 + (idx % 6) * 0.065;
+      const riseDur = building.isHeroBistro ? 0.68 : 0.62;
+      const riseFrac = easeOutCubic(clamp01((setupTime - riseStart) / riseDur));
+      const zTop = building.height * baseScale * 1.15 * extrudeScale * riseFrac;
       const cx = building.corners.reduce((s, c) => s + c.x, 0) / building.corners.length;
       const cy = building.corners.reduce((s, c) => s + c.y, 0) / building.corners.length;
       const pCenter = this.project3D(cx, cy, 0, cam);
-      return { building, depth: pCenter.depth, zTop };
+      return { building, depth: pCenter.depth, zTop, riseFrac };
     });
     items.sort((a, b) => a.depth - b.depth);
     return items;
   }
 
   private renderSortedBuilding(
-    item: { building: MaquetteBuilding; depth: number; zTop: number },
+    item: { building: MaquetteBuilding; depth: number; zTop: number; riseFrac: number },
     cam: ActiveCameraParams,
     alpha: number,
     intro: IntroStateSample,
   ): void {
-    const { building, zTop } = item;
+    const { building, zTop, riseFrac } = item;
+    if (zTop <= 0.15 || riseFrac <= 0.01) return;
+
+    const riseAlpha = alpha * smoothstep(0.0, 0.45, riseFrac);
     const shadowShift = { x: zTop * 0.36, y: zTop * 0.22 };
     const themePal = this.getPalette();
 
@@ -1804,21 +1867,24 @@ export class HeroMapEngine {
         cam,
         themePal.bistro,
         {
-          alpha,
+          alpha: riseAlpha,
           isHeroBistro: true,
           showShadow: true,
           shadowShift,
         },
       );
-      this.drawHeroBistroAccents(
-        building,
-        zTop,
-        cam,
-        alpha,
-        intro.surplusRingActive,
-        intro.loadFlash,
-        intro.vanPos,
-      );
+      if (riseFrac > 0.55) {
+        const accentAlpha = riseAlpha * smoothstep(0.55, 0.92, riseFrac);
+        this.drawHeroBistroAccents(
+          building,
+          zTop,
+          cam,
+          accentAlpha,
+          intro.surplusRingActive,
+          intro.loadFlash,
+          intro.vanPos,
+        );
+      }
     } else {
       this.drawBuildingVolume(
         building.corners,
@@ -1827,7 +1893,7 @@ export class HeroMapEngine {
         cam,
         themePal.cityBlock,
         {
-          alpha: alpha * 0.96,
+          alpha: riseAlpha * 0.96,
           hasPenthouse: building.hasPenthouse,
           showShadow: true,
           shadowShift,
@@ -2393,7 +2459,7 @@ export class HeroMapEngine {
       const vanAlpha = intro.vanVisible ? smoothstep(0.18, 0.62, camWeight) : 0;
 
       if (buildingAlpha > 0.01) {
-        const sortedBuildings = this.sortBuildingsByDepth(cam, extrudeScale);
+        const sortedBuildings = this.sortBuildingsByDepth(cam, extrudeScale, intro.setupTime);
         const vanDepth = this.project3D(intro.vanPos.x, intro.vanPos.y, 0, cam).depth;
 
         let vanDrawn = false;
