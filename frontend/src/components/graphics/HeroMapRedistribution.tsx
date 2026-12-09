@@ -37,8 +37,12 @@ export function HeroMapRedistribution({
   const theme = useThemeStore((s) => s.theme);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const pinsLayerRef = useRef<HTMLDivElement | null>(null);
+  const pillRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<HeroMapEngine | null>(null);
+  const onDispatchChangeRef = useRef(onDispatchChange);
+  onDispatchChangeRef.current = onDispatchChange;
+  const lastDisplayKeyRef = useRef<string>('');
 
   const [size, setSize] = useState({ width: 1200, height: 640 });
   const [activeSnapshot, setActiveSnapshot] = useState<DispatchStateSnapshot | null>(null);
@@ -52,24 +56,31 @@ export function HeroMapRedistribution({
     typeof document !== 'undefined' ? document.hidden : false,
   );
 
-  const handleDispatchUpdate = useCallback(
-    (snap: DispatchStateSnapshot) => {
+  const handleDispatchUpdate = useCallback((snap: DispatchStateSnapshot) => {
+    onDispatchChangeRef.current?.(snap);
+    const displayKey = `${snap.routeIndex}:${snap.phase}:${snap.isIntroStory}:${snap.storyStepLabel ?? ''}`;
+    if (lastDisplayKeyRef.current !== displayKey) {
+      lastDisplayKeyRef.current = displayKey;
       setActiveSnapshot(snap);
-      onDispatchChange?.(snap);
-    },
-    [onDispatchChange],
-  );
+    }
+  }, []);
 
   const handleCameraChange = useCallback((frame: HeroCameraFrame) => {
     const stage = stageRef.current;
     if (stage) {
-      stage.style.willChange = frame.isIdentity ? 'auto' : 'transform';
+      stage.style.willChange =
+        frame.isIdentity && frame.mapOpacity >= 0.999 ? 'auto' : 'transform, opacity';
       stage.style.transform = frame.isIdentity ? '' : frame.cssTransform;
+      stage.style.opacity = String(frame.mapOpacity);
     }
     const pinsLayer = pinsLayerRef.current;
     if (pinsLayer) {
       pinsLayer.style.opacity = String(frame.pinsOpacity);
       pinsLayer.style.pointerEvents = frame.pinsOpacity > 0.6 ? '' : 'none';
+    }
+    const pill = pillRef.current;
+    if (pill) {
+      pill.style.opacity = String(frame.pillOpacity);
     }
   }, []);
 
@@ -197,6 +208,7 @@ export function HeroMapRedistribution({
       {/* GPU-composited 3D/2D camera stage transforming ONLY the parchment street map */}
       <div
         ref={stageRef}
+        style={{ opacity: prefersReducedMotion ? 1 : 0 }}
         className="pointer-events-none absolute inset-0 origin-top-left"
       >
         {/* Uploaded Parchment Street & Topographic Map (responsive WebP + progressive JPEG fallback) */}
@@ -237,7 +249,11 @@ export function HeroMapRedistribution({
       />
 
       {/* Top-right live story indicator during 3D intro, switching to cartographic legend in 2D */}
-      <div className="pointer-events-none hidden md:flex items-center gap-3 absolute top-4 right-5 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)]/80 bg-[var(--zw-surface)]/90 px-3 py-1.5 text-[11px] text-[var(--zw-ink-muted)] shadow-[var(--zw-shadow-subtle)]">
+      <div
+        ref={pillRef}
+        style={{ opacity: prefersReducedMotion ? 1 : 0 }}
+        className="pointer-events-none hidden md:flex items-center gap-3 absolute top-4 right-5 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)]/80 bg-[var(--zw-surface)]/90 px-3 py-1.5 text-[11px] text-[var(--zw-ink-muted)] shadow-[var(--zw-shadow-subtle)]"
+      >
         {activeSnapshot?.isIntroStory && activeSnapshot.storyStepLabel ? (
           <span
             key={activeSnapshot.storyStepLabel}
