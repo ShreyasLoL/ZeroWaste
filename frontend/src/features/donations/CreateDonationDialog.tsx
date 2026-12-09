@@ -481,7 +481,7 @@ export function CreateDonationDialog({
         if (!next) resetDefaults();
       }}
       title="Log surplus food donation"
-      description={`Posting on behalf of ${donor.name} (${donor.neighborhood})`}
+      description={`${donor.name} · ${donor.neighborhood}`}
     >
       {/* Progress indicator */}
       <ol className="mb-5 grid grid-cols-3 gap-2" aria-label="Donation workflow steps">
@@ -532,15 +532,10 @@ export function CreateDonationDialog({
           <div className="space-y-4">
             {/* Optional AI Quick-Fill (kitchen note or food tray photo) */}
             <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-dusty-rose)]/70 bg-[var(--zw-rose-wash)]/30 p-3 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--zw-oxblood)]">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  AI Quick-Fill (kitchen note or tray photo)
-                </span>
-                <span className="text-[11px] text-[var(--zw-ink-muted)]">
-                  Extracts servings, storage &amp; allergens
-                </span>
-              </div>
+              <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--zw-oxblood)]">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Quick-Fill
+              </span>
 
               <label htmlFor="ai-intake-note" className="sr-only">
                 Describe surplus food batch for AI extraction
@@ -553,7 +548,7 @@ export function CreateDonationDialog({
                   setAiNote(e.target.value);
                   if (aiApplied) setAiApplied(false);
                 }}
-                placeholder="e.g. ~15 kg paneer biryani and 50 rotis from lunch buffet, kept warm since 45 mins ago…"
+                placeholder="Describe food, quantity, and time cooked, or attach a tray photo…"
                 className="w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[13px] text-[var(--zw-ink)]"
               />
 
@@ -590,7 +585,7 @@ export function CreateDonationDialog({
                     className="inline-flex h-8 items-center gap-1.5 rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-2.5 text-[12px] font-medium text-[var(--zw-ink)] hover:border-[var(--zw-oxblood)] cursor-pointer"
                   >
                     <ImagePlus className="h-3.5 w-3.5 text-[var(--zw-oxblood)]" aria-hidden="true" />
-                    {aiImageName ? 'Change tray photo' : 'Attach tray photo'}
+                    {aiImageName ? 'Change photo' : 'Add photo'}
                   </button>
                   {aiImageName && (
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--zw-border)] bg-[var(--zw-surface)] py-0.5 pl-1 pr-2.5 text-[11.5px] text-[var(--zw-ink)]">
@@ -701,12 +696,12 @@ export function CreateDonationDialog({
                       {aiApplied ? (
                         <span className="inline-flex items-center gap-1.5 font-medium text-[var(--zw-success-fg)]">
                           <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          Applied to form — edit the draft note above anytime to re-apply.
+                          Form filled — edit note to re-apply.
                         </span>
                       ) : (
                         <>
                           <span className="text-[var(--zw-ink-muted)]">
-                            Edit the draft note above if needed, then confirm to fill the form.
+                            Review note above, then confirm.
                           </span>
                           <div className="flex items-center gap-2">
                             <Button

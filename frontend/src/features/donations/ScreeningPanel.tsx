@@ -23,7 +23,7 @@ export function ScreeningPanel({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[13.5px] font-semibold text-[var(--zw-ink)]">
-          Preliminary screening assessment
+          Preliminary screening
         </span>
         <ScreeningOutcomeBadge outcome={screening.outcome} />
       </div>

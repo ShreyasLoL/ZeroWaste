@@ -332,7 +332,7 @@ export function NgoDashboardPage() {
     <AppShell workspaceRole="ngo">
       <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         {isDemo && (
-          <DemoBanner contextLabel="Distance and compatibility rankings are running on local sample records in your browser." />
+          <DemoBanner contextLabel="Running on local sample rankings." />
         )}
 
         {/* NGO Profile & Unified Capacity Strip */}
@@ -343,13 +343,10 @@ export function NgoDashboardPage() {
                 {activeNgo.name}
               </h1>
               <p className="mt-1 text-[14px] text-[var(--zw-ink-muted)]">
-                {activeNgo.institutionType} · {activeNgo.neighborhood} · Operating {activeNgo.operatingWindowLabel}
+                {activeNgo.institutionType} · {activeNgo.neighborhood} · {activeNgo.operatingWindowLabel}
+                {(activeNgo.dietaryCapabilities?.length ?? 0) > 0 &&
+                  ` · ${(activeNgo.dietaryCapabilities ?? []).map((tag) => DIETARY_LABELS[tag]).join(', ')}`}
               </p>
-              {(activeNgo.dietaryCapabilities?.length ?? 0) > 0 && (
-                <p className="mt-0.5 text-[12.5px] text-[var(--zw-ink-muted)]">
-                  Accepts {(activeNgo.dietaryCapabilities ?? []).map((tag) => DIETARY_LABELS[tag]).join(' · ')}
-                </p>
-              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={activeNgo.hasColdChainTransport ? 'success' : 'neutral'}>
@@ -576,9 +573,7 @@ export function NgoDashboardPage() {
                           </div>
                         </div>
 
-                        <p className="text-[12.5px] text-[var(--zw-ink)]">{rec.summaryReason}</p>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] pt-0.5">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold tabular-nums text-[var(--zw-ink)]">
                               {don.remainingServings}/{don.totalServings} servings

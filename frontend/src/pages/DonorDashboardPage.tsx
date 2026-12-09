@@ -220,7 +220,7 @@ export function DonorDashboardPage() {
     <AppShell workspaceRole="donor">
       <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         {isDemo && (
-          <DemoBanner contextLabel="Listings and safety checks are running on local sample records in your browser." />
+          <DemoBanner contextLabel="Running on local sample records." />
         )}
 
         {/* Header & Primary Action */}
@@ -257,15 +257,14 @@ export function DonorDashboardPage() {
 
         {/* Unified Operational Metrics Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)] [&>*]:border-[var(--zw-border)] [&>*:nth-child(n+3)]:border-t lg:[&>*:nth-child(n+3)]:border-t-0 [&>*:nth-child(2n)]:border-l lg:[&>*:nth-child(n+2)]:border-l">
-          <div className="px-5 py-4">
+          <div className="px-5 py-3.5">
             <div className="text-[12.5px] font-medium text-[var(--zw-ink-muted)]">Active listings</div>
             <div className="mt-1 font-serif text-[30px] sm:text-[32px] font-semibold leading-tight tabular-nums text-[var(--zw-ink)]">
               <NumberFlow value={metrics.activeCount} />
             </div>
-            <div className="mt-1 text-[12px] text-[var(--zw-ink-muted)]">Open or in-progress</div>
           </div>
 
-          <div className="px-5 py-4">
+          <div className="px-5 py-3.5">
             <div className="text-[12.5px] font-medium text-[var(--zw-ink-muted)]">Servings allocated</div>
             <div className="mt-1 flex items-baseline gap-1.5 font-serif text-[30px] sm:text-[32px] font-semibold leading-tight tabular-nums text-[var(--zw-oxblood)]">
               <NumberFlow value={metrics.totalAllocated} />
@@ -273,23 +272,20 @@ export function DonorDashboardPage() {
                 / {metrics.totalOffered}
               </span>
             </div>
-            <div className="mt-1 text-[12px] text-[var(--zw-ink-muted)]">Reserved across NGOs</div>
           </div>
 
-          <div className={clsx('px-5 py-4', metrics.urgentCount > 0 && 'bg-[var(--zw-rose-wash)]/45')}>
+          <div className={clsx('px-5 py-3.5', metrics.urgentCount > 0 && 'bg-[var(--zw-rose-wash)]/45')}>
             <div className="text-[12.5px] font-medium text-[var(--zw-ink-muted)]">Expiring &lt; 2h</div>
             <div className="mt-1 font-serif text-[30px] sm:text-[32px] font-semibold leading-tight tabular-nums text-[var(--zw-ink)]">
               <NumberFlow value={metrics.urgentCount} />
             </div>
-            <div className="mt-1 text-[12px] text-[var(--zw-ink-muted)]">Priority collection windows</div>
           </div>
 
-          <div className="px-5 py-4">
+          <div className="px-5 py-3.5">
             <div className="text-[12.5px] font-medium text-[var(--zw-ink-muted)]">Scheduled pickups</div>
             <div className="mt-1 font-serif text-[30px] sm:text-[32px] font-semibold leading-tight tabular-nums text-[var(--zw-ink)]">
               <NumberFlow value={metrics.scheduledPickupsCount} />
             </div>
-            <div className="mt-1 text-[12px] text-[var(--zw-ink-muted)]">Awaiting courier arrival</div>
           </div>
         </div>
 
@@ -299,7 +295,7 @@ export function DonorDashboardPage() {
             <div className="flex items-center gap-2.5 text-[13px] text-[var(--zw-ink)]">
               <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--zw-review-fg)]" aria-hidden="true" />
               <span>
-                <strong>{urgentOrReview.length} listing(s)</strong> need manual safety review or have under 2 hours remaining.
+                <strong>{urgentOrReview.length}</strong> urgent or awaiting review
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5">

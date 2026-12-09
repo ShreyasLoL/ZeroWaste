@@ -111,19 +111,9 @@ export function ExpiryRiskCard({
         </div>
       )}
 
-      <div className="pt-1 text-[11px] text-[var(--zw-ink-muted)] space-y-1">
-        <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
-          <span>
-            MLP {meta.architecture.join('→')} · v{prediction.modelVersion}
-          </span>
-          <span>
-            ROC-AUC {meta.metrics.rocAuc.toFixed(3)} · Brier {meta.metrics.brierScore.toFixed(3)}
-          </span>
-        </div>
-        <p>
-          Predictive dispatch aid only; food safety remains governed by rules and physical check.
-        </p>
-      </div>
+      <p className="pt-0.5 font-mono text-[11px] text-[var(--zw-ink-muted)]">
+        MLP {meta.architecture.join('→')} · ROC-AUC {meta.metrics.rocAuc.toFixed(3)} · Dispatch aid only
+      </p>
     </section>
   );
 }
