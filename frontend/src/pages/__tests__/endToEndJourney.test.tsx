@@ -109,6 +109,18 @@ describe('ZeroWaste rendered UI integration', () => {
     expect(screen.getByText('R25EI058')).toBeInTheDocument();
     expect(screen.getByText('Shreyas')).toBeInTheDocument();
     expect(screen.getByText('R25EI041')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /naila on github/i })).toHaveAttribute(
+      'href',
+      'https://github.com/nailaismayill',
+    );
+    expect(screen.getByRole('link', { name: /yumna on github/i })).toHaveAttribute(
+      'href',
+      'https://github.com/Yumna-dev1',
+    );
+    expect(screen.getByRole('link', { name: /shreyas on github/i })).toHaveAttribute(
+      'href',
+      'https://github.com/ShreyasLoL',
+    );
     expect(
       screen.getByRole('link', { name: /zerowaste github repository/i }),
     ).toHaveAttribute('href', 'https://github.com/ShreyasLoL/ZeroWaste');

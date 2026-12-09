@@ -3,9 +3,9 @@ import { ArrowUpRight } from 'lucide-react';
 import { Wordmark } from './Wordmark';
 
 const TEAM_MEMBERS = [
-  { name: 'Naila', srn: 'R25EI031' },
-  { name: 'Yumna', srn: 'R25EI058' },
-  { name: 'Shreyas', srn: 'R25EI041' },
+  { name: 'Naila', srn: 'R25EI031', github: 'https://github.com/nailaismayill' },
+  { name: 'Yumna', srn: 'R25EI058', github: 'https://github.com/Yumna-dev1' },
+  { name: 'Shreyas', srn: 'R25EI041', github: 'https://github.com/ShreyasLoL' },
 ] as const;
 
 const GITHUB_URL = 'https://github.com/ShreyasLoL/ZeroWaste';
@@ -85,18 +85,25 @@ export function SiteFooter({
             <span className="font-medium text-[var(--zw-ink-muted)] mr-1">Built by</span>
             <ul className="flex flex-wrap items-center gap-2" aria-label="Project contributors">
               {TEAM_MEMBERS.map((member) => (
-                <li
-                  key={member.srn}
-                  className="inline-flex items-center gap-2 rounded-full border border-[var(--zw-border)] bg-[var(--zw-canvas)]/80 px-3 py-1 transition-colors duration-150 hover:border-[var(--zw-border-strong)]"
-                >
-                  <span className="font-semibold text-[var(--zw-ink)]">{member.name}</span>
-                  <span
-                    aria-hidden="true"
-                    className="h-3 w-px bg-[var(--zw-border-strong)]"
-                  />
-                  <span className="font-mono text-[11.5px] tabular-nums tracking-[0.01em] text-[var(--zw-oxblood)]">
-                    {member.srn}
-                  </span>
+                <li key={member.srn}>
+                  <a
+                    href={member.github}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${member.name} on GitHub (opens in a new tab)`}
+                    className="group inline-flex items-center gap-2 rounded-full border border-[var(--zw-border)] bg-[var(--zw-canvas)]/80 px-3 py-1 no-underline transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] hover:border-[var(--zw-oxblood)] hover:bg-[var(--zw-rose-wash)]/45 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--zw-oxblood)]"
+                  >
+                    <span className="font-semibold text-[var(--zw-ink)] transition-colors duration-150 group-hover:text-[var(--zw-oxblood)]">
+                      {member.name}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="h-3 w-px bg-[var(--zw-border-strong)]"
+                    />
+                    <span className="font-mono text-[11.5px] tabular-nums tracking-[0.01em] text-[var(--zw-oxblood)]">
+                      {member.srn}
+                    </span>
+                  </a>
                 </li>
               ))}
             </ul>
