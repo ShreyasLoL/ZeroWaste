@@ -1,0 +1,77 @@
+{
+  "version": "2026.12.1-a100",
+  "modelType": "multitask_mobilenetv3_small_onnx",
+  "backbone": "MobileNetV3-Small (ImageNet-1K pretraining)",
+  "trainedWith": "PyTorch 2.14.1+cu130 on Google Colab (NVIDIA L4)",
+  "gpuName": "NVIDIA L4",
+  "trainedAt": "2026-12-09T18:29:14.678273+00:00",
+  "trainingDurationSec": 422.7,
+  "inputSize": [
+    1,
+    3,
+    224,
+    224
+  ],
+  "onnxPath": "/models/food_vision_v1.onnx",
+  "modelSizeMb": 3.83,
+  "categories": [
+    "cooked_meals",
+    "bakery_pastry",
+    "fresh_produce",
+    "dairy_chilled"
+  ],
+  "datasets": {
+    "categoryDataset": "ethz/food101",
+    "categoryTrainSamples": 2400,
+    "categoryTestSamples": 600,
+    "freshnessDataset": "Genius-Society/fruit_quality",
+    "freshnessTrainSamples": 2400,
+    "freshnessTestSamples": 500
+  },
+  "metrics": {
+    "categoryAccuracy": 0.9583,
+    "categoryMacroF1": 0.9583,
+    "categoryConfusionMatrix": [
+      [
+        146,
+        1,
+        3,
+        0
+      ],
+      [
+        2,
+        143,
+        2,
+        3
+      ],
+      [
+        2,
+        0,
+        148,
+        0
+      ],
+      [
+        1,
+        4,
+        7,
+        138
+      ]
+    ],
+    "freshnessAccuracy": 0.99,
+    "freshnessRocAuc": 0.9984,
+    "freshnessPrecision": 0.9842,
+    "freshnessRecall": 0.996,
+    "freshnessF1": 0.9901,
+    "freshnessConfusionMatrix": [
+      [
+        246,
+        4
+      ],
+      [
+        1,
+        249
+      ]
+    ],
+    "onnxParityMaxDiff": 7.2e-07
+  }
+}
