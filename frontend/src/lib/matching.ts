@@ -7,6 +7,25 @@ import type {
 } from '@/types/domain';
 import { computeNgoUsedServings } from './lifecycle';
 
+export function haversineDistanceKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const earthRadiusKm = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const a =
+    sinLat * sinLat +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * sinLng * sinLng;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.max(0.1, Math.round(earthRadiusKm * c * 10) / 10);
+}
+
 function schematicDistanceKm(a: Organization, b: Organization): number {
   const dx = a.schematicPoint.x - b.schematicPoint.x;
   const dy = a.schematicPoint.y - b.schematicPoint.y;
@@ -33,7 +52,16 @@ export function evaluateRecommendation(
   allAllocations: Allocation[],
   nowMs: number = Date.now(),
 ): DonationRecommendation {
-  const distanceKm = donor ? schematicDistanceKm(donor, ngo) : 3.2;
+  const hasRealCoords =
+    typeof donor?.lat === 'number' &&
+    typeof donor?.lng === 'number' &&
+    typeof ngo.lat === 'number' &&
+    typeof ngo.lng === 'number';
+  const distanceKm = hasRealCoords
+    ? haversineDistanceKm(donor!.lat!, donor!.lng!, ngo.lat!, ngo.lng!)
+    : donor
+      ? schematicDistanceKm(donor, ngo)
+      : 3.2;
   const transitMins = Math.max(8, Math.round(distanceKm * 4.5 + 5));
 
   // 1. Distance
@@ -120,7 +148,9 @@ export function evaluateRecommendation(
       score: distanceScore,
       weight: 0.22,
       strength: strengthFromScore(distanceScore),
-      explanation: `~${distanceKm.toFixed(1)} km schematic distance (~${transitMins} min courier transit).`,
+      explanation: hasRealCoords
+        ? `~${distanceKm.toFixed(1)} km away (~${transitMins} min courier transit).`
+        : `~${distanceKm.toFixed(1)} km estimated distance (~${transitMins} min courier transit).`,
     },
     {
       key: 'time_urgency',

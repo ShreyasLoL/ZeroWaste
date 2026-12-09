@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
+  List,
   MapPin,
   Search,
   ShieldAlert,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
+import { DonationMapView } from '@/components/map/DonationMapView';
 import {
   AllocationStatusBadge,
   Badge,
@@ -59,6 +61,7 @@ export function NgoDashboardPage() {
     allocations,
     pickups,
     statusEvents,
+    profile,
     activeNgoId,
     reserveAllocation,
     schedulePickup,
@@ -68,8 +71,10 @@ export function NgoDashboardPage() {
     completeAllocation,
   } = usePlatformStore();
 
+  const isDemo = Boolean(profile?.isDemo);
+  const resolvedNgoId = profile && !profile.isDemo ? profile.organizationId : activeNgoId;
   const activeNgo =
-    organizations.find((o) => o.id === activeNgoId && o.role === 'ngo') ??
+    organizations.find((o) => o.id === resolvedNgoId && o.role === 'ngo') ??
     organizations.find((o) => o.role === 'ngo')!;
 
   const tab = searchParams.get('tab') ?? 'feed';
@@ -78,6 +83,8 @@ export function NgoDashboardPage() {
     p.set('tab', next);
     setSearchParams(p, { replace: true });
   };
+
+  const [feedViewMode, setFeedViewMode] = useState<'list' | 'map'>('list');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<DonationCategory | 'all'>('all');
@@ -262,7 +269,9 @@ export function NgoDashboardPage() {
   return (
     <AppShell workspaceRole="ngo">
       <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
-        <DemoBanner contextLabel="Compatibility rankings use deterministic weighted factors on local session data. Future FastAPI integration will supply real-time routing and optimization." />
+        {isDemo && (
+          <DemoBanner contextLabel="Demo workspace: distance and compatibility rankings are running on sample local records in your browser." />
+        )}
 
         {/* NGO Profile & Capacity Strip */}
         <div className="grid gap-4 lg:grid-cols-12 items-stretch">
@@ -370,9 +379,64 @@ export function NgoDashboardPage() {
                     Hide avoided allergens
                   </label>
                 )}
+
+                <div
+                  role="group"
+                  aria-label="Discovery view mode"
+                  className="inline-flex h-10 items-center rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] p-0.5 shrink-0"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={feedViewMode === 'list'}
+                    onClick={() => setFeedViewMode('list')}
+                    className={clsx(
+                      'inline-flex h-8.5 items-center gap-1.5 rounded-[calc(var(--zw-radius-control)-2px)] px-2.5 text-[13px] font-medium transition-colors cursor-pointer',
+                      feedViewMode === 'list'
+                        ? 'bg-[var(--zw-oxblood)] text-[var(--zw-surface)]'
+                        : 'text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)]',
+                    )}
+                  >
+                    <List className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>List</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={feedViewMode === 'map'}
+                    onClick={() => setFeedViewMode('map')}
+                    className={clsx(
+                      'inline-flex h-8.5 items-center gap-1.5 rounded-[calc(var(--zw-radius-control)-2px)] px-2.5 text-[13px] font-medium transition-colors cursor-pointer',
+                      feedViewMode === 'map'
+                        ? 'bg-[var(--zw-oxblood)] text-[var(--zw-surface)]'
+                        : 'text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)]',
+                    )}
+                  >
+                    <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Map</span>
+                  </button>
+                </div>
               </div>
 
-              {filteredRecommendations.length === 0 ? (
+              {feedViewMode === 'map' ? (
+                <DonationMapView
+                  donations={filteredRecommendations
+                    .map((rec) => donations.find((d) => d.id === rec.donationId))
+                    .filter((d): d is NonNullable<typeof d> => Boolean(d))}
+                  organizations={organizations}
+                  activeNgo={activeNgo}
+                  nowMs={nowMs}
+                  selectedDonationId={selectedDonation?.id ?? null}
+                  onSelectDonation={(donationId) => {
+                    setSelectedDonationId(donationId);
+                    setReserveError(null);
+                    if (
+                      typeof window !== 'undefined' &&
+                      window.matchMedia?.('(max-width: 1023px)').matches
+                    ) {
+                      setMobileInspectorOpen(true);
+                    }
+                  }}
+                />
+              ) : filteredRecommendations.length === 0 ? (
                 <EmptyState
                   title="No matching eligible donations"
                   description="All currently eligible donations may already be allocated, or try clearing your category filter."

@@ -4,9 +4,11 @@ import {
   canTransitionAllocation,
   canTransitionDonation,
   deriveDonationStatusFromAllocations,
+  mapAllocationStatusToDisplay,
+  mapDonationStatusToDisplay,
   validateAllocationRequest,
 } from '@/lib/lifecycle';
-import { computeRecommendationsForNgo } from '@/lib/matching';
+import { computeRecommendationsForNgo, evaluateRecommendation, haversineDistanceKm } from '@/lib/matching';
 import { createSeedSnapshot } from '@/mocks/seedData';
 import { MockPlatformService } from '@/services/mockPlatformService';
 
@@ -313,5 +315,139 @@ describe('ZeroWaste domain & lifecycle rules', () => {
     const { expiredIds } = await service.sweepExpiredDonations(now + 125 * 60_000);
     expect(expiredIds).toContain(donation.id);
     expect(service.getState().donations.find((d) => d.id === donation.id)?.status).toBe('expired');
+  });
+
+  it('computes Haversine distances accurately and falls back to schematic distance when coordinates are absent', () => {
+    // Indiranagar to Koramangala in Bengaluru (~5.1 km great-circle distance)
+    const km = haversineDistanceKm(12.9784, 77.6408, 12.9352, 77.6245);
+    expect(km).toBeGreaterThanOrEqual(4.5);
+    expect(km).toBeLessThanOrEqual(5.8);
+
+    const seed = createSeedSnapshot();
+    const donorWithCoords = seed.organizations.find((o) => o.role === 'donor')!;
+    const ngoWithCoords = seed.organizations.find((o) => o.role === 'ngo')!;
+    const sampleDonation = seed.donations[0]!;
+
+    const realRec = evaluateRecommendation(
+      ngoWithCoords,
+      sampleDonation,
+      donorWithCoords,
+      seed.allocations,
+    );
+    expect(realRec.factors.find((f) => f.key === 'distance')?.explanation).toContain('km away');
+
+    const donorWithoutCoords = { ...donorWithCoords, lat: undefined, lng: undefined };
+    const fallbackRec = evaluateRecommendation(
+      ngoWithCoords,
+      sampleDonation,
+      donorWithoutCoords,
+      seed.allocations,
+    );
+    expect(fallbackRec.factors.find((f) => f.key === 'distance')?.explanation).toContain(
+      'estimated distance',
+    );
+  });
+
+  it('maps all 14 donation statuses and 7 allocation statuses to the simplified 4-stage display model', () => {
+    const expectedDonations: Record<string, string> = {
+      created: 'Posted',
+      screening: 'Posted',
+      requires_review: 'Posted',
+      available: 'Posted',
+      matched: 'Claimed',
+      allocated: 'Claimed',
+      pickup_scheduled: 'Claimed',
+      collected: 'Picked up',
+      distributed: 'Delivered',
+      completed: 'Delivered',
+      cancelled: 'Cancelled',
+      ineligible: 'Cancelled',
+      pickup_unsuccessful: 'Cancelled',
+      expired: 'Expired',
+    };
+
+    for (const [status, expectedLabel] of Object.entries(expectedDonations)) {
+      const mapped = mapDonationStatusToDisplay(status as Parameters<typeof mapDonationStatusToDisplay>[0]);
+      expect(mapped.label).toBe(expectedLabel);
+      if (status === 'requires_review') {
+        expect(mapped.needsReview).toBe(true);
+      }
+    }
+
+    const expectedAllocations: Record<string, string> = {
+      reserved: 'Claimed',
+      pickup_scheduled: 'Claimed',
+      collected: 'Picked up',
+      distributed: 'Delivered',
+      completed: 'Delivered',
+      cancelled: 'Cancelled',
+      pickup_unsuccessful: 'Cancelled',
+    };
+
+    for (const [status, expectedLabel] of Object.entries(expectedAllocations)) {
+      const mapped = mapAllocationStatusToDisplay(
+        status as Parameters<typeof mapAllocationStatusToDisplay>[0],
+      );
+      expect(mapped.label).toBe(expectedLabel);
+    }
+  });
+
+  it('registers donor and NGO organizations with coordinates in MockPlatformService', async () => {
+    const service = new MockPlatformService(createSeedSnapshot());
+
+    const donorRes = await service.registerOrganization({
+      role: 'donor',
+      name: 'Malleswaram Tiffin Room',
+      institutionType: 'Restaurant',
+      addressLabel: 'Sampige Rd, Malleswaram',
+      neighborhood: 'Malleswaram',
+      lat: 13.0068,
+      lng: 77.5692,
+      contactName: 'Raghavendra Rao',
+      contactPhone: '+91 98450 11223',
+      displayName: 'Raghavendra Rao',
+    });
+
+    expect(donorRes.organization.lat).toBe(13.0068);
+    expect(donorRes.profile.role).toBe('donor');
+    expect(donorRes.profile.organizationId).toBe(donorRes.organization.id);
+
+    const ngoRes = await service.registerOrganization({
+      role: 'ngo',
+      name: 'Jayanagar Hunger Relief',
+      institutionType: 'NGO / Shelter',
+      addressLabel: '4th Block, Jayanagar',
+      neighborhood: 'Jayanagar',
+      lat: 12.9299,
+      lng: 77.5824,
+      contactName: 'Deepa Kulkarni',
+      contactPhone: '+91 98450 44556',
+      displayName: 'Deepa Kulkarni',
+      dailyCapacityServings: 180,
+      acceptedCategories: ['cooked_meals', 'bakery_pastry'],
+      dietaryCapabilities: ['vegetarian'],
+      operatingStartHour: 8,
+      operatingEndHour: 21,
+      hasColdChainTransport: true,
+    });
+
+    expect(ngoRes.organization.dailyCapacityServings).toBe(180);
+    expect(ngoRes.profile.role).toBe('ngo');
+
+    await expect(
+      service.registerOrganization({
+        role: 'ngo',
+        name: 'Broken Capacity NGO',
+        institutionType: 'NGO / Shelter',
+        addressLabel: 'Bengaluru',
+        neighborhood: 'Central',
+        lat: 12.9716,
+        lng: 77.5946,
+        contactName: 'Test User',
+        contactPhone: '+91 90000 00000',
+        displayName: 'Test User',
+        dailyCapacityServings: 0,
+      }),
+    ).rejects.toThrow(/capacity/i);
   });
 });

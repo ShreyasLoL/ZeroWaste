@@ -1,48 +1,86 @@
-# ZeroWaste Frontend Architecture & Integration Guide
+# ZeroWaste — Architecture Overview
 
-## 1. Module Boundaries
+ZeroWaste is a real-time surplus food redistribution web application connecting institutional food donors (restaurants, hostels, event caterers, institutional kitchens) with nearby partner NGOs and shelters, backed by preliminary food-safety screening, pickup scheduling, and delivery tracking.
 
-The frontend lives in `frontend/src/` and separates presentation from domain rules, simulated state, and replaceable backend adapters:
+---
 
-- `styles/`: Design tokens (`tokens.css`) and Tailwind v4 theme/accessibility defaults (`index.css`) strictly aligned with `DESIGN.md` (Oxblood & Parchment light-first palette, Source Serif 4 + Manrope + JetBrains Mono).
-- `types/domain.ts`: Strict TypeScript contracts for organizations, donations, screening assessments, recommendations, allocations, pickups, status events, and notifications.
-- `lib/`: Pure, side-effect-free domain engines:
-  - `screening.ts`: Deterministic preliminary screening threshold checks with mandatory non-safety-guarantee disclaimer.
-  - `lifecycle.ts`: Explicit state transition guards (`DONATION_TRANSITIONS`, `ALLOCATION_TRANSITIONS`), allocation quantity bounds, and multi-recipient status aggregation.
-  - `matching.ts`: Deterministic 7-factor explainable compatibility scoring (`distance`, `time_urgency`, `collection_capacity`, `servings_fit`, `demand_alignment`, `dietary_compatibility`, `pickup_availability`).
-  - `format.ts`: `Intl.DateTimeFormat` and `Intl.NumberFormat` formatters.
-- `services/`: `contracts.ts` defines `PlatformServiceContract`; `mockPlatformService.ts` implements it in-memory with `localStorage` persistence via `hooks/usePlatformStore.ts`.
-- `components/graphics/`: Decoupled Canvas 2D engine (`networkEngine.ts`), React lifecycle host (`LivingRedistributionNetwork.tsx`), and static reduced-motion SVG fallback (`LivingRedistributionStaticSvg.tsx`).
-- `components/visualization/`: Interactive schematic donor-to-NGO graph (`AllocationNetworkViz.tsx`) wired to live session state.
-- `components/ui/` & `components/layout/`: Accessible Base UI primitives (`Dialog`, `Popover`, `Tabs`), `Button`, semantic `Badge`s, `LifecycleTimeline`, `SiteHeader`, and `AppShell`.
-- `pages/` & `features/`: Editorial landing page (`/`), Donor Portal (`/donor`), NGO Feed (`/ngo`), Intelligence View (`/intelligence`), and Network Lab (`/network-lab`).
+## 1. Repository Structure
 
-## 2. Signature Visual — Living Redistribution Network
+```text
+zerowaste/
+├── frontend/                  # React 19 + TypeScript + Vite 6 + Tailwind v4 SPA
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── graphics/      # Landing 3D-to-2D canvas hero animation
+│   │   │   ├── layout/        # AppShell, SiteHeader, AuthDialog, RouteGuard, Wordmark
+│   │   │   ├── map/           # Lazy Leaflet / OpenStreetMap LocationPicker & DonationMapView
+│   │   │   ├── ui/            # Design-token UI primitives (Button, Panel, Badge, Dialog, Tabs, LifecycleTimeline)
+│   │   │   └── visualization/ # Network allocation graph
+│   │   ├── features/          # Donation intake, safety screening breakdown, compatibility inspector, pickup verification
+│   │   ├── hooks/             # Zustand store (usePlatformStore) + live expiry clock
+│   │   ├── lib/               # Screening rules, lifecycle state machine + 4-stage display mapper, Haversine matching
+│   │   ├── mocks/             # Seeded Bengaluru organizations, donations, allocations, pickups
+│   │   ├── services/          # PlatformServiceContract boundary (MockPlatformService & SupabasePlatformService)
+│   │   └── styles/tokens.css  # Parchment & Oxblood visual design tokens
+├── supabase/
+│   └── migrations/            # Postgres schema, RLS policies, atomic RPCs, role onboarding migration
+└── docs/
+    └── ARCHITECTURE.md
+```
 
-Implemented in `frontend/src/components/graphics/networkEngine.ts` using Canvas 2D:
+---
 
-- **Visual Grammar**: Seeded Mulberry32 topology creates donor source clusters, intermediate convergence hubs, recipient NGO clusters, and layered limestone/dusty-rose topographic contour basins.
-- **Directed Flow**: Bounded particle pool (`24–110` particles scaled by density and quality tier) travels frame-rate-independently along 2-segment cubic Bézier splines with Dusty Rose trails (`#C4A4AA`) and Oxblood heads (`#702D3D`), softening and triggering a radial cluster pulse upon recipient arrival.
-- **Resource & Accessibility Governance**:
-  - Device pixel ratio capped at `2.0`.
-  - Adaptive quality tier (`high` / `medium` / `low`) based on EMA frame duration.
-  - Automatically pauses when scrolled off-screen (`IntersectionObserver`) or when the browser tab is hidden (`visibilitychange`).
-  - Renders `LivingRedistributionStaticSvg` automatically when `prefers-reduced-motion: reduce` is active, and exposes an explicit pause/resume toggle in the hero and `/network-lab`.
-  - Canvas carries `aria-hidden="true"` and `pointer-events-none`.
+## 2. Service Boundary (`PlatformServiceContract`)
 
-## 3. Planned Backend & Intelligence Integration Contracts
+All business mutations and queries flow through `PlatformServiceContract` (`frontend/src/services/contracts.ts`), implemented identically in:
 
-To transition from the demonstration layer to production without rewriting React UI components, replace `MockPlatformService` behind `PlatformServiceContract`:
+- **`MockPlatformService` (`frontend/src/services/mockPlatformService.ts`)**: Deterministic in-browser implementation backed by `seedData.ts` + `localStorage` persistence for demo mode and automated tests without requiring Supabase credentials.
+- **`SupabasePlatformService` (`frontend/src/services/supabasePlatformService.ts`)**: Live Postgres + Auth + Realtime adapter using `@supabase/supabase-js`.
 
-### Supabase (PostgreSQL, Auth, RLS, Realtime)
+`usePlatformStore` (`frontend/src/hooks/usePlatformStore.ts`) delegates writes to `supabaseService` when authenticated with a non-demo profile (`profile && !profile.isDemo`) and routes unauthenticated demo sessions (`profile.isDemo === true`) to `mockService`.
 
-- **Tables**: `organizations`, `donations`, `screening_assessments`, `allocations`, `pickups`, `status_events`, `notifications`.
-- **Transactional Integrity**: `reserveAllocation` should invoke a Postgres RPC (`reserve_donation_allocation`) using `SELECT ... FOR UPDATE` on `donations.remaining_servings` to prevent race-condition over-allocation across concurrent NGOs.
-- **Authorization & RLS**: Donors can only insert/cancel their own donations; NGOs can only insert/update allocations & pickups belonging to their authenticated `organization_id`; preliminary screening cannot be bypassed client-side.
-- **Realtime**: Subscribe to `donations` and `allocations` Postgres changes to push new surplus and pickup updates to connected dashboards.
+---
 
-### FastAPI Intelligence Service
+## 3. Role-Based Onboarding & Privilege-Escalation Controls
 
-- `POST /v1/matching/recommend`: Accepts `{ ngo_id, open_donation_ids, constraints }` and returns ranked `DonationRecommendation[]` with structured 7-factor explanations (`methodology: 'fastapi_hybrid_ranker'`).
-- `POST /v1/allocations/optimize`: Constrained multi-recipient allocation solver respecting remaining servings, NGO capacities, cold-chain flags, and expiry windows.
-- `GET /v1/forecasting/surplus`: Optional historical surplus forecasting once real institutional donation logs accumulate.
+### Database Schema & RPC (`supabase/migrations/20261210000001_role_onboarding.sql`)
+
+- **Organization coordinates:** `public.organizations` includes nullable `lat double precision` (`[-90, 90]`) and `lng double precision` (`[-180, 180]`) columns backfilled across the seeded Bengaluru organizations.
+- **`public.register_organization(...)` RPC:** `SECURITY DEFINER` (`set search_path = ''`) executed as `authenticated`. Validates `auth.uid()` is present, confirms the user has no existing profile row, enforces role-specific requirements (`ngo` requires positive `daily_capacity_servings` and valid `operating_start_hour` / `operating_end_hour`), generates a unique server-side organization ID, inserts both `public.organizations` and `public.profiles` in a single transaction, and returns the created organization row.
+- **`profiles` Privilege-Escalation Fix:**
+  - `profiles_insert_own` RLS policy enforces `WITH CHECK (false)` so clients cannot self-insert profiles outside `register_organization(...)`.
+  - `profiles_update_own` RLS policy restricts updates to `auth.uid() = id` (avoiding self-referential policy recursion).
+  - `trg_guard_profile_immutable_columns` (`BEFORE UPDATE` trigger calling `guard_profile_immutable_columns()`) raises SQLSTATE `42501` if an authenticated caller attempts to alter `role`, `organization_id`, or `email`, leaving only `display_name` and `updated_at` updatable.
+
+### Frontend Multi-Step Auth (`components/layout/AuthDialog.tsx` & `usePlatformStore.ts`)
+
+1. **Step 1 — Role Selection:** Keyboard-accessible `radiogroup` ("I have surplus food" -> `'donor'`, "I distribute food" -> `'ngo'`).
+2. **Step 2 — Organization Details:** Role-specific organization fields + lazy `LocationPicker` pin placement (or geolocation fallback).
+3. **Step 3 — Account Credentials:** Calls `supabase.auth.signUp`. If an active session returns immediately, calls `register_organization` RPC; if email confirmation is enabled and no session exists yet, pending organization details are saved in `localStorage` (`zerowaste_pending_org_v1`) and `completePendingRegistration()` finishes RPC provisioning automatically on first sign-in.
+
+---
+
+## 4. Role-Scoped Routing, Demo Mode & Simplified Display Status
+
+- **Route Guards (`components/layout/RouteGuard.tsx` & `App.tsx`):**
+  - `/app` (`RoleRedirect`) redirects authenticated/demo users to `/donor` or `/ngo` based on `profile.role` (or `/?auth=1` if unauthenticated).
+  - `/donor` and `/ngo` are wrapped in `<RequireRole />`: unauthenticated visitors redirect to `/?auth=1&role=...`, and wrong-role visits redirect back to the user's own workspace.
+- **Role-Scoped Navigation (`components/layout/AppShell.tsx`):**
+  - **Donor navigation:** `Post food` (`/donor?new=1`), `My listings` (`/donor?tab=active`), `Impact` (`/donor?tab=impact`).
+  - **NGO navigation:** `Find food` (`/ngo?tab=feed`), `My pickups` (`/ngo?tab=pickups`), `History` (`/ngo?tab=history`).
+  - `/intelligence` and `/network-lab` are linked via `How it works` and `Network lab` in the workspace footer rather than the primary nav.
+  - Signed-in accounts show a fixed organization badge with no switcher; the organization `<select>` switcher renders only when `profile.isDemo === true`, alongside a `Demo mode` badge.
+- **Demo Mode (`LandingPage.tsx`):** Visitors without accounts can click `"Try as restaurant"` or `"Try as NGO"`, calling `enterDemoRole(role)` to inspect `/donor` or `/ngo` against seeded local data.
+- **4-Stage Display Mapping (`lib/lifecycle.ts`, `Badge.tsx`, `LifecycleTimeline.tsx`):**
+  - Underlying 14-state `DonationStatus` and 7-state `AllocationStatus` state machines remain unchanged for auditability and database transitions.
+  - `mapDonationStatusToDisplay` and `mapAllocationStatusToDisplay` project all statuses into 4 primary user-facing stages (`Posted` -> `Claimed` -> `Picked up` -> `Delivered`) plus `Cancelled` and `Expired`, surfacing a distinct `Posted · Needs review` amber indicator when preliminary safety rules flag `requires_review`.
+
+---
+
+## 5. Geospatial Matching & Lazy OpenStreetMap Views
+
+- **Distance Matching (`lib/matching.ts`):** `haversineDistanceKm(lat1, lng1, lat2, lng2)` calculates great-circle distance when both donor and NGO have numeric `lat`/`lng` coordinates, falling back cleanly to `schematicDistanceKm(donor, ngo)` for legacy records missing coordinates.
+- **Lazy Map Architecture (`components/map/`):**
+  - Shared constants (`BENGALURU_CENTER`, `OSM_TILE_URL`, `OSM_ATTRIBUTION`) live in `mapConstants.ts` with zero Leaflet imports so `leaflet`, `react-leaflet`, and Leaflet CSS stay isolated inside lazy Vite chunks (`LocationPickerInner` and `DonationMapInner`).
+  - `LocationPicker` provides a click/drag OpenStreetMap pin selector and geolocation helper with graceful error handling.
+  - `DonationMapView` in `NgoDashboardPage.tsx` renders an accessible List / Map toggle inside the `Find food` workspace, fixed-height map container (preventing layout shift), urgency-coded donor pins (`< 2h` error, `2–4h` review, `> 4h` oxblood), Forest Green NGO marker, shared selection state with the compatibility/reserve inspector, keyboard-reachable pin selector pills, and `animate: false` viewport updates respecting `prefers-reduced-motion`.
