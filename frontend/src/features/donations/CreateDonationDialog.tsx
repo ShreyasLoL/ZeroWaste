@@ -473,25 +473,39 @@ export function CreateDonationDialog({
                     </span>
                   </div>
                   {aiFeedback.visionPrediction && (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <Badge tone="oxblood">
-                        {aiFeedback.visionPrediction.categoryLabel} · {aiFeedback.visionPrediction.confidencePct}%
-                      </Badge>
-                      <Badge
-                        tone={
-                          aiFeedback.visionPrediction.freshnessStatus === 'spoilage_concern'
-                            ? 'error'
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone="oxblood">
+                          {aiFeedback.visionPrediction.dishLabel} · {aiFeedback.visionPrediction.dishConfidencePct}%
+                        </Badge>
+                        <Badge tone="info">
+                          {aiFeedback.visionPrediction.categoryLabel}
+                        </Badge>
+                        <Badge
+                          tone={
+                            aiFeedback.visionPrediction.freshnessStatus === 'spoilage_concern'
+                              ? 'error'
+                              : aiFeedback.visionPrediction.freshnessStatus === 'inspect_closely'
+                                ? 'review'
+                                : 'success'
+                          }
+                        >
+                          {aiFeedback.visionPrediction.freshnessStatus === 'spoilage_concern'
+                            ? `Spoilage warning · ${aiFeedback.visionPrediction.freshnessScorePct}%`
                             : aiFeedback.visionPrediction.freshnessStatus === 'inspect_closely'
-                              ? 'review'
-                              : 'success'
-                        }
-                      >
-                        {aiFeedback.visionPrediction.freshnessStatus === 'spoilage_concern'
-                          ? `Spoilage warning · ${aiFeedback.visionPrediction.freshnessScorePct}%`
-                          : aiFeedback.visionPrediction.freshnessStatus === 'inspect_closely'
-                            ? `Inspect closely · ${aiFeedback.visionPrediction.freshnessScorePct}%`
-                            : `Visually fresh · ${aiFeedback.visionPrediction.freshnessScorePct}%`}
-                      </Badge>
+                              ? `Inspect closely · ${aiFeedback.visionPrediction.freshnessScorePct}%`
+                              : `Visually fresh · ${aiFeedback.visionPrediction.freshnessScorePct}%`}
+                        </Badge>
+                      </div>
+                      {aiFeedback.visionPrediction.topDishes.length > 1 && (
+                        <p className="text-[11px] text-[var(--zw-ink-muted)]">
+                          Top matches:{' '}
+                          {aiFeedback.visionPrediction.topDishes
+                            .slice(1)
+                            .map((d) => `${d.label} (${d.confidencePct}%)`)
+                            .join(' · ')}
+                        </p>
+                      )}
                     </div>
                   )}
                   {aiFeedback.visualFreshnessNote && (

@@ -366,7 +366,7 @@ export async function analyzeSurplusIntake(input: AiIntakeRequest): Promise<AiIn
       return {
         title: hasStrongText
           ? textParsed.title
-          : `${visionPrediction.categoryLabel} tray batch`,
+          : `${visionPrediction.dishLabel} batch`,
         category: visionPrediction.predictedCategory,
         quantityValue: hasStrongText ? textParsed.quantityValue : 10,
         quantityUnit: hasStrongText
@@ -382,13 +382,15 @@ export async function analyzeSurplusIntake(input: AiIntakeRequest): Promise<AiIn
         allergens: Array.from(
           new Set([...textParsed.allergens, ...visionPrediction.suggestedAllergens]),
         ),
-        dietaryTags: textParsed.dietaryTags,
+        dietaryTags: Array.from(
+          new Set([...textParsed.dietaryTags, ...visionPrediction.suggestedDietaryTags]),
+        ),
         handlingNotes: hasStrongText
           ? textParsed.handlingNotes
           : 'Confirm visual condition, temperature, and container seal before pickup release.',
         visualFreshnessNote: visionPrediction.visualFreshnessNote,
         visionPrediction,
-        confidence: visionPrediction.confidencePct / 100,
+        confidence: visionPrediction.dishConfidencePct / 100,
         engine: 'on-device-vision-cnn',
         warnings:
           visionPrediction.freshnessStatus === 'spoilage_concern'

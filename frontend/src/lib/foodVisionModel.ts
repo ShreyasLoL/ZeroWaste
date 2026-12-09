@@ -1,6 +1,6 @@
 import visionMeta from '@/lib/models/foodVisionMeta.json';
 import { CATEGORY_LABELS } from '@/lib/format';
-import type { Allergen, DonationCategory, StorageCondition } from '@/types/domain';
+import type { Allergen, DietaryTag, DonationCategory, StorageCondition } from '@/types/domain';
 
 export type VisionFreshnessStatus = 'visually_fresh' | 'inspect_closely' | 'spoilage_concern';
 
@@ -10,7 +10,18 @@ export interface VisionCategoryScore {
   confidencePct: number;
 }
 
+export interface VisionDishScore {
+  key: string;
+  label: string;
+  category: DonationCategory;
+  confidencePct: number;
+}
+
 export interface InterpretedVisionResult {
+  predictedDishKey: string;
+  dishLabel: string;
+  dishConfidencePct: number;
+  topDishes: VisionDishScore[];
   predictedCategory: DonationCategory;
   categoryLabel: string;
   confidencePct: number;
@@ -20,6 +31,7 @@ export interface InterpretedVisionResult {
   freshnessStatus: VisionFreshnessStatus;
   suggestedStorage: StorageCondition;
   suggestedAllergens: Allergen[];
+  suggestedDietaryTags: DietaryTag[];
   visualFreshnessNote: string;
 }
 
@@ -41,15 +53,30 @@ export interface FoodVisionMetadata {
   onnxPath: string;
   modelSizeMb: number;
   categories: string[];
+  dishes: Array<{
+    id: number;
+    key: string;
+    label: string;
+    category: string;
+  }>;
   datasets: {
+    indianFoodDataset: string;
+    indianFoodTrainSamples: number;
+    indianFoodTestSamples: number;
     categoryDataset: string;
     categoryTrainSamples: number;
     categoryTestSamples: number;
     freshnessDataset: string;
     freshnessTrainSamples: number;
     freshnessTestSamples: number;
+    totalTrainSamples: number;
+    totalDishTestSamples: number;
   };
   metrics: {
+    dishTop1Accuracy: number;
+    dishTop3Accuracy: number;
+    dishMacroF1: number;
+    perDishAccuracy: number[];
     categoryAccuracy: number;
     categoryMacroF1: number;
     categoryConfusionMatrix: number[][];
@@ -62,6 +89,38 @@ export interface FoodVisionMetadata {
     onnxParityMaxDiff: number;
   };
 }
+
+interface DishCatalogEntry {
+  key: string;
+  label: string;
+  category: DonationCategory;
+  storage: StorageCondition;
+  allergens: Allergen[];
+  dietaryTags: DietaryTag[];
+}
+
+export const DISH_CATALOG: DishCatalogEntry[] = [
+  { key: 'biryani', label: 'Biryani & spiced rice', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: ['dairy', 'nuts'], dietaryTags: ['gluten_free'] },
+  { key: 'dal_curry', label: 'Dal / Curry tray', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: ['dairy'], dietaryTags: ['vegetarian'] },
+  { key: 'paneer_gravy', label: 'Paneer curry / Sabzi', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: ['dairy', 'nuts'], dietaryTags: ['vegetarian'] },
+  { key: 'chole_bhature', label: 'Chole Bhature', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: ['gluten'], dietaryTags: ['vegetarian'] },
+  { key: 'dosa', label: 'Masala Dosa', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: [], dietaryTags: ['vegetarian', 'gluten_free'] },
+  { key: 'idli', label: 'Idli & Sambar', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: [], dietaryTags: ['vegetarian', 'gluten_free'] },
+  { key: 'roti_naan', label: 'Roti / Butter Naan', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: ['gluten', 'dairy'], dietaryTags: ['vegetarian'] },
+  { key: 'fried_rice', label: 'Veg / Fried Rice', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: ['soy'], dietaryTags: ['vegetarian'] },
+  { key: 'samosa_pakora', label: 'Samosa & Pakora', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: ['gluten'], dietaryTags: ['vegetarian'] },
+  { key: 'pav_bhaji', label: 'Pav Bhaji & Chaat', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: ['gluten', 'dairy'], dietaryTags: ['vegetarian'] },
+  { key: 'dhokla', label: 'Khaman Dhokla', category: 'cooked_meals', storage: 'ambient_dry', allergens: ['sesame'], dietaryTags: ['vegetarian'] },
+  { key: 'rolls_momos', label: 'Kathi Rolls & Momos', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: ['gluten', 'soy'], dietaryTags: ['vegetarian'] },
+  { key: 'pizza_sandwich', label: 'Pizza, Burger & Sandwiches', category: 'cooked_meals', storage: 'hot_held_above_60c', allergens: ['gluten', 'dairy'], dietaryTags: [] },
+  { key: 'jalebi_sweets', label: 'Indian Sweets / Jalebi', category: 'bakery_pastry', storage: 'ambient_dry', allergens: ['gluten', 'dairy', 'nuts'], dietaryTags: ['vegetarian'] },
+  { key: 'cakes_pastries', label: 'Cakes & Cupcakes', category: 'bakery_pastry', storage: 'refrigerated_below_5c', allergens: ['gluten', 'dairy', 'eggs'], dietaryTags: [] },
+  { key: 'donuts_buns', label: 'Donuts, Buns & Pastries', category: 'bakery_pastry', storage: 'ambient_dry', allergens: ['gluten', 'dairy', 'eggs'], dietaryTags: ['vegetarian'] },
+  { key: 'fresh_salad', label: 'Fresh Salad & Cut Veggies', category: 'fresh_produce', storage: 'refrigerated_below_5c', allergens: [], dietaryTags: ['vegetarian', 'vegan', 'gluten_free'] },
+  { key: 'fresh_fruits', label: 'Fresh Fruits & Produce', category: 'fresh_produce', storage: 'refrigerated_below_5c', allergens: [], dietaryTags: ['vegetarian', 'vegan', 'gluten_free'] },
+  { key: 'kulfi_icecream', label: 'Kulfi & Ice Cream', category: 'dairy_chilled', storage: 'frozen_below_minus18c', allergens: ['dairy', 'nuts'], dietaryTags: ['vegetarian', 'gluten_free'] },
+  { key: 'chilled_dairy_dessert', label: 'Chilled Dairy, Cheesecake & Curd', category: 'dairy_chilled', storage: 'refrigerated_below_5c', allergens: ['dairy', 'gluten'], dietaryTags: ['vegetarian'] },
+];
 
 const VISION_CATEGORIES: DonationCategory[] = [
   'cooked_meals',
@@ -108,27 +167,55 @@ function softmax(logits: number[]): number[] {
 }
 
 /**
- * Pure post-processing over raw MobileNetV3 ONNX logits so probability calibration,
- * category ranking, and freshness triage thresholds can be unit-tested cleanly without WASM.
+ * Pure post-processing over raw MobileNetV3-Large ONNX logits (20 dishes, 4 categories,
+ * and visual freshness) so calibration and dietary hints can be unit-tested cleanly without WASM.
  */
 export function interpretVisionLogits(
   categoryLogits: number[],
   freshnessLogit: number,
+  dishLogits?: number[],
 ): InterpretedVisionResult {
-  const safeLogits = VISION_CATEGORIES.map((_, idx) => categoryLogits[idx] ?? 0);
-  const probs = softmax(safeLogits);
+  const safeCatLogits = VISION_CATEGORIES.map((_, idx) => categoryLogits[idx] ?? 0);
+  const catProbs = softmax(safeCatLogits);
 
-  const ranked: VisionCategoryScore[] = VISION_CATEGORIES.map((category, idx) => ({
+  const rankedCats: VisionCategoryScore[] = VISION_CATEGORIES.map((category, idx) => ({
     category,
     label: CATEGORY_LABELS[category],
-    confidencePct: Math.round((probs[idx] ?? 0) * 100),
+    confidencePct: Math.round((catProbs[idx] ?? 0) * 100),
   })).sort((a, b) => b.confidencePct - a.confidencePct);
 
-  const best = ranked[0] ?? {
+  const bestCat = rankedCats[0] ?? {
     category: 'cooked_meals' as DonationCategory,
     label: CATEGORY_LABELS.cooked_meals,
     confidencePct: 0,
   };
+
+  let topDishes: VisionDishScore[] = [];
+  let matchedDishEntry: DishCatalogEntry | undefined;
+  let dishConfidencePct = bestCat.confidencePct;
+
+  if (dishLogits && dishLogits.length > 0) {
+    const safeDishLogits = DISH_CATALOG.map((_, idx) => dishLogits[idx] ?? -10);
+    const dishProbs = softmax(safeDishLogits);
+    const rankedDishes = DISH_CATALOG.map((entry, idx) => ({
+      entry,
+      confidencePct: Math.round((dishProbs[idx] ?? 0) * 100),
+    })).sort((a, b) => b.confidencePct - a.confidencePct);
+
+    matchedDishEntry = rankedDishes[0]?.entry;
+    dishConfidencePct = rankedDishes[0]?.confidencePct ?? bestCat.confidencePct;
+    topDishes = rankedDishes.slice(0, 3).map(({ entry, confidencePct }) => ({
+      key: entry.key,
+      label: entry.label,
+      category: entry.category,
+      confidencePct,
+    }));
+  }
+
+  const predictedCategory = matchedDishEntry?.category ?? bestCat.category;
+  const categoryLabel = CATEGORY_LABELS[predictedCategory];
+  const dishLabel = matchedDishEntry?.label ?? categoryLabel;
+  const predictedDishKey = matchedDishEntry?.key ?? predictedCategory;
 
   const freshnessProbability = sigmoid(freshnessLogit);
   const freshnessScorePct = Math.round(freshnessProbability * 100);
@@ -141,21 +228,28 @@ export function interpretVisionLogits(
 
   const visualFreshnessNote =
     freshnessStatus === 'spoilage_concern'
-      ? `Visual spoilage warning (${freshnessScorePct}% freshness score): inspect carefully for bruising, discoloration, or mold and discard compromised trays before posting.`
+      ? `Visual spoilage warning on ${dishLabel} (${freshnessScorePct}% freshness score): inspect carefully for bruising, discoloration, or mold and discard compromised trays before posting.`
       : freshnessStatus === 'inspect_closely'
-        ? `Borderline visual cues (${freshnessScorePct}% freshness score): physically verify surface moisture, aroma, and seal integrity before publishing.`
-        : `Visually clean appearance (${freshnessScorePct}% freshness score, detected as ${best.label}). Physical aroma and holding-temperature verification still required.`;
+        ? `Borderline visual cues on ${dishLabel} (${freshnessScorePct}% freshness score): physically verify surface moisture, aroma, and seal integrity before publishing.`
+        : `Visually clean appearance (${freshnessScorePct}% freshness score, identified as ${dishLabel}). Physical aroma and holding-temperature verification still required.`;
 
   return {
-    predictedCategory: best.category,
-    categoryLabel: best.label,
-    confidencePct: best.confidencePct,
-    topCategories: ranked.slice(0, 3),
+    predictedDishKey,
+    dishLabel,
+    dishConfidencePct,
+    topDishes,
+    predictedCategory,
+    categoryLabel,
+    confidencePct: bestCat.confidencePct,
+    topCategories: rankedCats.slice(0, 3),
     freshnessProbability,
     freshnessScorePct,
     freshnessStatus,
-    suggestedStorage: DEFAULT_STORAGE_BY_CAT[best.category],
-    suggestedAllergens: DEFAULT_ALLERGENS_BY_CAT[best.category].slice(),
+    suggestedStorage: matchedDishEntry?.storage ?? DEFAULT_STORAGE_BY_CAT[predictedCategory],
+    suggestedAllergens: (
+      matchedDishEntry?.allergens ?? DEFAULT_ALLERGENS_BY_CAT[predictedCategory]
+    ).slice(),
+    suggestedDietaryTags: (matchedDishEntry?.dietaryTags ?? []).slice(),
     visualFreshnessNote,
   };
 }
@@ -251,8 +345,8 @@ async function preprocessImageToTensorData(
 }
 
 /**
- * Runs ZeroWaste's Colab-trained MobileNetV3-Small dual-head ONNX model directly in the browser
- * via `onnxruntime-web/wasm` (`3.83 MB`, zero API keys required).
+ * Runs ZeroWaste's Colab-trained MobileNetV3-Large triple-head ONNX model directly in the browser
+ * via `onnxruntime-web/wasm` (`12.29 MB`, 20 dishes + 4 categories + freshness, zero API keys required).
  */
 export async function classifyFoodImageFile(
   dataUrlOrBase64: string,
@@ -268,10 +362,11 @@ export async function classifyFoodImageFile(
 
     const inputTensor = new ort.Tensor('float32', tensorData, [1, 3, 224, 224]);
     const outputs = await session.run({ image: inputTensor });
+    const dishData = Array.from((outputs.dish_logits?.data as Float32Array) ?? []);
     const catData = Array.from((outputs.category_logits?.data as Float32Array) ?? []);
     const freshData = (outputs.freshness_logit?.data as Float32Array | undefined)?.[0] ?? 0;
 
-    const interpreted = interpretVisionLogits(catData, freshData);
+    const interpreted = interpretVisionLogits(catData, freshData, dishData);
     return {
       ...interpreted,
       inferenceMs: Math.max(1, Math.round(performance.now() - start)),

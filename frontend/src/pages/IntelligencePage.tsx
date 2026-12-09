@@ -160,32 +160,32 @@ export function IntelligencePage() {
           </div>
         </Panel>
 
-        {/* Trained Food Vision CNN (MobileNetV3-Small, ONNX) */}
+        {/* Trained Food Vision CNN (MobileNetV3-Large Triple-Head, ONNX) */}
         <Panel surface="paper" padding="lg" className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--zw-border)] pb-3">
             <div>
               <h2 className="font-serif text-[22px] font-semibold text-[var(--zw-ink)]">
-                On-Device Food Vision CNN ({visionMeta.backbone})
+                On-Device 20-Dish Food Vision CNN ({visionMeta.backbone})
               </h2>
               <p className="text-[13px] text-[var(--zw-ink-muted)]">
-                Trained on {visionMeta.gpuName} ({visionMeta.datasets.categoryDataset} + {visionMeta.datasets.freshnessDataset}) · Exported {visionMeta.modelSizeMb} MB self-contained ONNX via{' '}
+                Trained on {visionMeta.gpuName} across {visionMeta.datasets.totalTrainSamples.toLocaleString()} real photos ({visionMeta.datasets.indianFoodDataset}, {visionMeta.datasets.categoryDataset}, {visionMeta.datasets.freshnessDataset}) · Exported {visionMeta.modelSizeMb} MB self-contained ONNX via{' '}
                 <code className="font-mono text-[12px]">ml/train_food_vision_a100.py</code>
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[12px]">
-              <Badge tone="oxblood">In-Browser WASM</Badge>
+              <Badge tone="oxblood">20 Dishes + Freshness</Badge>
               <Badge tone="success">Zero API Key Required</Badge>
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Category Acc (Food-101)', value: `${(visionMeta.metrics.categoryAccuracy * 100).toFixed(1)}%` },
-              { label: 'Category Macro-F1', value: visionMeta.metrics.categoryMacroF1.toFixed(4) },
+              { label: '20-Dish Top-1 Acc', value: `${(visionMeta.metrics.dishTop1Accuracy * 100).toFixed(1)}%` },
+              { label: '20-Dish Top-3 Acc', value: `${(visionMeta.metrics.dishTop3Accuracy * 100).toFixed(1)}%` },
+              { label: '4-Category Acc', value: `${(visionMeta.metrics.categoryAccuracy * 100).toFixed(1)}%` },
               { label: 'Freshness ROC-AUC', value: visionMeta.metrics.freshnessRocAuc.toFixed(4) },
-              { label: 'Freshness Acc', value: `${(visionMeta.metrics.freshnessAccuracy * 100).toFixed(1)}%` },
               { label: 'Freshness P / R', value: `${(visionMeta.metrics.freshnessPrecision * 100).toFixed(0)}% / ${(visionMeta.metrics.freshnessRecall * 100).toFixed(0)}%` },
-              { label: 'Bundle Size', value: `${visionMeta.modelSizeMb} MB` },
+              { label: 'ONNX Size', value: `${visionMeta.modelSizeMb} MB` },
             ].map((stat) => (
               <div
                 key={stat.label}
