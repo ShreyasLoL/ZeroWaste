@@ -5,8 +5,6 @@ import {
   ArrowRight,
   Clock,
   RotateCcw,
-  ShieldCheck,
-  Truck,
 } from 'lucide-react';
 import { HeroMapRedistribution } from '@/components/graphics/HeroMapRedistribution';
 import { AuthDialog } from '@/components/layout/AuthDialog';
@@ -471,102 +469,104 @@ export function LandingPage() {
         </section>
 
         {/* SECTION 4 — Role Workflows: Donor vs NGO */}
-        <section className="border-b border-[var(--zw-border)] bg-[var(--zw-surface)]">
-          <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 lg:py-24 space-y-10">
-            <div className="max-w-2xl">
-              <h2 className="font-serif text-[clamp(28px,3.2vw,40px)] font-semibold leading-[1.12] tracking-[-0.02em] text-[var(--zw-ink)]">
+        <section id="handoff" className="border-b border-[var(--zw-border)] bg-[var(--zw-surface)]">
+          <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 lg:py-24 space-y-12">
+            <div className="max-w-xl">
+              <h2 className="font-serif text-[clamp(28px,3.2vw,40px)] font-semibold leading-[1.12] tracking-[-0.02em] text-balance text-[var(--zw-ink)]">
                 Built for clarity on both sides of the handoff.
               </h2>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-2">
-              <Panel surface="parchment" padding="lg" className="flex flex-col justify-between gap-6">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-[var(--zw-oxblood)]">
-                    <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-                    <span className="text-[14px] font-semibold">Donor institutions</span>
+            <div className="grid border-t border-[var(--zw-border)] divide-y divide-[var(--zw-border)] lg:grid-cols-2 lg:divide-y-0 lg:divide-x">
+              <div className="flex flex-col justify-between gap-8 pt-8 pb-10 lg:pt-10 lg:pb-2 lg:pr-14">
+                <div className="space-y-6">
+                  <div className="space-y-2.5">
+                    <h3 className="font-serif text-[26px] sm:text-[28px] font-semibold leading-[1.18] tracking-[-0.02em] text-[var(--zw-ink)]">
+                      For donor kitchens
+                    </h3>
+                    <p className="max-w-[44ch] text-[15.5px] leading-[1.65] text-[var(--zw-ink-muted)]">
+                      Log surplus batches in under a minute. Flagged items pause for manual review before reaching any partner feed.
+                    </p>
                   </div>
-                  <h3 className="font-serif text-[24px] font-semibold text-[var(--zw-ink)]">
-                    Structured intake with immediate preliminary screening.
-                  </h3>
-                  <p className="text-[15px] leading-[1.6] text-[var(--zw-ink-muted)]">
-                    Log batch weight, servings, preparation time, temperature controls, and allergens in under a minute. Flagged batches wait for manual review before appearing on any NGO feed.
-                  </p>
-                  <ul className="space-y-2 pt-2 text-[14px] text-[var(--zw-ink)]">
-                    <li className="flex items-center justify-between border-b border-[var(--zw-border)]/70 pb-1.5">
-                      <span>Partial multi-NGO allocation tracking</span>
-                      <span className="font-mono text-[12px] text-[var(--zw-ink-muted)]">Atomic servings</span>
-                    </li>
-                    <li className="flex items-center justify-between border-b border-[var(--zw-border)]/70 pb-1.5">
-                      <span>Approaching-deadline alerts</span>
-                      <span className="font-mono text-[12px] text-[var(--zw-ink-muted)]">&lt; 2h window</span>
-                    </li>
-                    <li className="flex items-center justify-between">
-                      <span>Courier verification at collection dock</span>
-                      <span className="font-mono text-[12px] text-[var(--zw-ink-muted)]">3-point check</span>
-                    </li>
-                  </ul>
+
+                  <dl className="divide-y divide-[var(--zw-border)]/70 border-t border-[var(--zw-border)]/70 text-[14px]">
+                    <div className="flex items-baseline justify-between gap-4 py-3">
+                      <dt className="font-medium text-[var(--zw-ink)]">Multi-NGO splits</dt>
+                      <dd className="text-[13.5px] text-[var(--zw-ink-muted)]">Partial servings tracked per claim</dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-4 py-3">
+                      <dt className="font-medium text-[var(--zw-ink)]">Urgency alerts</dt>
+                      <dd className="text-[13.5px] tabular-nums text-[var(--zw-ink-muted)]">Flagged under 2h remaining</dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-4 py-3">
+                      <dt className="font-medium text-[var(--zw-ink)]">Dock verification</dt>
+                      <dd className="text-[13.5px] tabular-nums text-[var(--zw-ink-muted)]">3-point handoff sign-off</dd>
+                    </div>
+                  </dl>
                 </div>
 
                 <div>
                   <Button
                     variant="primary"
+                    className="group"
                     onClick={() => {
                       enterDemoRole('donor');
                       navigate('/donor');
                     }}
                   >
                     Try as restaurant
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    <ArrowRight
+                      className="h-4 w-4 transition-transform duration-150 ease-[var(--ease-out)] group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
                   </Button>
                 </div>
-              </Panel>
+              </div>
 
-              <Panel surface="limestone" padding="lg" className="flex flex-col justify-between gap-6">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-[var(--zw-oxblood)]">
-                    <Truck className="h-5 w-5" aria-hidden="true" />
-                    <span className="text-[14px] font-semibold">Recipient NGOs</span>
+              <div className="flex flex-col justify-between gap-8 pt-10 lg:pt-10 lg:pb-2 lg:pl-14">
+                <div className="space-y-6">
+                  <div className="space-y-2.5">
+                    <h3 className="font-serif text-[26px] sm:text-[28px] font-semibold leading-[1.18] tracking-[-0.02em] text-[var(--zw-ink)]">
+                      For recipient NGOs
+                    </h3>
+                    <p className="max-w-[44ch] text-[15.5px] leading-[1.65] text-[var(--zw-ink-muted)]">
+                      Every nearby match explains why it fits across seven operational factors—never an opaque score.
+                    </p>
                   </div>
-                  <h3 className="font-serif text-[24px] font-semibold text-[var(--zw-ink)]">
-                    Explainable recommendations instead of opaque AI scores.
-                  </h3>
-                  <p className="text-[15px] leading-[1.6] text-[var(--zw-ink-muted)]">
-                    Every recommended donation breaks down seven concrete factors—distance, remaining window, daily kitchen capacity, serving fit, category match, dietary fit, and pickup overlap.
-                  </p>
-                  <div className="grid grid-cols-2 gap-2 pt-2 text-[13px]">
-                    <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 py-2">
-                      <div className="text-[var(--zw-ink-muted)]">Distance &amp; transit</div>
-                      <div className="font-semibold tabular-nums text-[var(--zw-ink)]">22% weight</div>
+
+                  <dl className="divide-y divide-[var(--zw-border)]/70 border-t border-[var(--zw-border)]/70 text-[14px]">
+                    <div className="flex items-baseline justify-between gap-4 py-3">
+                      <dt className="font-medium text-[var(--zw-ink)]">Distance &amp; transit</dt>
+                      <dd className="text-[13.5px] tabular-nums text-[var(--zw-ink-muted)]">22% weight</dd>
                     </div>
-                    <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 py-2">
-                      <div className="text-[var(--zw-ink-muted)]">Remaining window</div>
-                      <div className="font-semibold tabular-nums text-[var(--zw-ink)]">18% weight</div>
+                    <div className="flex items-baseline justify-between gap-4 py-3">
+                      <dt className="font-medium text-[var(--zw-ink)]">Remaining window</dt>
+                      <dd className="text-[13.5px] tabular-nums text-[var(--zw-ink-muted)]">18% weight</dd>
                     </div>
-                    <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 py-2">
-                      <div className="text-[var(--zw-ink-muted)]">Collection capacity</div>
-                      <div className="font-semibold tabular-nums text-[var(--zw-ink)]">16% weight</div>
+                    <div className="flex items-baseline justify-between gap-4 py-3">
+                      <dt className="font-medium text-[var(--zw-ink)]">Capacity, diet &amp; window fit</dt>
+                      <dd className="text-[13.5px] tabular-nums text-[var(--zw-ink-muted)]">60% across 5 factors</dd>
                     </div>
-                    <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 py-2">
-                      <div className="text-[var(--zw-ink-muted)]">Dietary &amp; window fit</div>
-                      <div className="font-semibold tabular-nums text-[var(--zw-ink)]">18% combined</div>
-                    </div>
-                  </div>
+                  </dl>
                 </div>
 
                 <div>
                   <Button
                     variant="secondary"
+                    className="group"
                     onClick={() => {
                       enterDemoRole('ngo');
                       navigate('/ngo');
                     }}
                   >
                     Try as NGO
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    <ArrowRight
+                      className="h-4 w-4 transition-transform duration-150 ease-[var(--ease-out)] group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
                   </Button>
                 </div>
-              </Panel>
+              </div>
             </div>
           </div>
         </section>
