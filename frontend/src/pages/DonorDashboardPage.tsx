@@ -255,48 +255,48 @@ export function DonorDashboardPage() {
           </div>
         </div>
 
-        {/* Bento Operational Metrics */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <Panel surface="paper" padding="md">
+        {/* Unified Operational Metrics Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)] [&>*]:border-[var(--zw-border)] [&>*:nth-child(n+3)]:border-t lg:[&>*:nth-child(n+3)]:border-t-0 [&>*:nth-child(2n)]:border-l lg:[&>*:nth-child(n+2)]:border-l">
+          <div className="px-5 py-4">
             <div className="text-[12.5px] font-medium text-[var(--zw-ink-muted)]">Active listings</div>
-            <div className="mt-1 font-serif text-[32px] font-semibold tabular-nums text-[var(--zw-ink)]">
+            <div className="mt-1 font-serif text-[30px] sm:text-[32px] font-semibold leading-tight tabular-nums text-[var(--zw-ink)]">
               <NumberFlow value={metrics.activeCount} />
             </div>
             <div className="mt-1 text-[12px] text-[var(--zw-ink-muted)]">Open or in-progress</div>
-          </Panel>
+          </div>
 
-          <Panel surface="paper" padding="md">
+          <div className="px-5 py-4">
             <div className="text-[12.5px] font-medium text-[var(--zw-ink-muted)]">Servings allocated</div>
-            <div className="mt-1 flex items-baseline gap-1.5 font-serif text-[32px] font-semibold tabular-nums text-[var(--zw-oxblood)]">
+            <div className="mt-1 flex items-baseline gap-1.5 font-serif text-[30px] sm:text-[32px] font-semibold leading-tight tabular-nums text-[var(--zw-oxblood)]">
               <NumberFlow value={metrics.totalAllocated} />
               <span className="font-sans text-[14px] font-normal text-[var(--zw-ink-muted)]">
                 / {metrics.totalOffered}
               </span>
             </div>
             <div className="mt-1 text-[12px] text-[var(--zw-ink-muted)]">Reserved across NGOs</div>
-          </Panel>
+          </div>
 
-          <Panel surface={metrics.urgentCount > 0 ? 'rose' : 'paper'} padding="md">
+          <div className={clsx('px-5 py-4', metrics.urgentCount > 0 && 'bg-[var(--zw-rose-wash)]/45')}>
             <div className="text-[12.5px] font-medium text-[var(--zw-ink-muted)]">Expiring &lt; 2h</div>
-            <div className="mt-1 font-serif text-[32px] font-semibold tabular-nums text-[var(--zw-ink)]">
+            <div className="mt-1 font-serif text-[30px] sm:text-[32px] font-semibold leading-tight tabular-nums text-[var(--zw-ink)]">
               <NumberFlow value={metrics.urgentCount} />
             </div>
             <div className="mt-1 text-[12px] text-[var(--zw-ink-muted)]">Priority collection windows</div>
-          </Panel>
+          </div>
 
-          <Panel surface="paper" padding="md">
+          <div className="px-5 py-4">
             <div className="text-[12.5px] font-medium text-[var(--zw-ink-muted)]">Scheduled pickups</div>
-            <div className="mt-1 font-serif text-[32px] font-semibold tabular-nums text-[var(--zw-ink)]">
+            <div className="mt-1 font-serif text-[30px] sm:text-[32px] font-semibold leading-tight tabular-nums text-[var(--zw-ink)]">
               <NumberFlow value={metrics.scheduledPickupsCount} />
             </div>
             <div className="mt-1 text-[12px] text-[var(--zw-ink-muted)]">Awaiting courier arrival</div>
-          </Panel>
+          </div>
         </div>
 
         {/* Attention strip for deadline/review items */}
         {urgentOrReview.length > 0 && (
-          <Panel surface="limestone" padding="sm" className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-[13.5px] text-[var(--zw-ink)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--zw-radius-control)] border border-[var(--zw-review-border)] bg-[var(--zw-review-bg)]/45 px-4 py-2.5">
+            <div className="flex items-center gap-2.5 text-[13px] text-[var(--zw-ink)]">
               <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--zw-review-fg)]" aria-hidden="true" />
               <span>
                 <strong>{urgentOrReview.length} listing(s)</strong> need manual safety review or have under 2 hours remaining.
@@ -314,13 +314,13 @@ export function DonorDashboardPage() {
                       setMobileInspectorOpen(true);
                     }
                   }}
-                  className="rounded-full border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-1 text-[12px] font-medium text-[var(--zw-ink)] hover:border-[var(--zw-oxblood)] cursor-pointer"
+                  className="rounded-full border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-1 text-[12px] font-medium text-[var(--zw-ink)] transition-[border-color,transform] duration-150 ease-[var(--ease-out)] hover:border-[var(--zw-oxblood)] active:scale-[0.97] cursor-pointer"
                 >
                   {d.title.slice(0, 28)}{d.title.length > 28 ? '…' : ''}
                 </button>
               ))}
             </div>
-          </Panel>
+          </div>
         )}
 
         {/* Workspace Tabs */}
@@ -542,14 +542,14 @@ export function DonorDashboardPage() {
                 </div>
 
                 {/* Key factual specs */}
-                <dl className="grid grid-cols-2 gap-3 text-[13px]">
-                  <div className="rounded-[var(--zw-radius-control)] bg-[var(--zw-canvas)]/70 p-3">
+                <dl className="grid grid-cols-2 border-y border-[var(--zw-border)] divide-x divide-[var(--zw-border)] text-[13px]">
+                  <div className="py-2.5 pr-3">
                     <dt className="text-[var(--zw-ink-muted)]">Remaining / Total</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-[var(--zw-ink)]">
                       {selectedDonation.remainingServings} / {selectedDonation.totalServings} servings
                     </dd>
                   </div>
-                  <div className="rounded-[var(--zw-radius-control)] bg-[var(--zw-canvas)]/70 p-3">
+                  <div className="py-2.5 pl-4">
                     <dt className="text-[var(--zw-ink-muted)]">Prepared at</dt>
                     <dd className="mt-0.5 font-medium tabular-nums text-[var(--zw-ink)]">
                       {formatDateTime(selectedDonation.preparedAt)}
@@ -642,7 +642,7 @@ export function DonorDashboardPage() {
                 )}
 
                 {/* Preliminary Screening Breakdown */}
-                <ScreeningPanel screening={selectedDonation.screening} />
+                <ScreeningPanel screening={selectedDonation.screening} variant="inline" />
 
                 {/* Allocations & Pickups for this donation */}
                 <div className="space-y-2.5">
@@ -747,7 +747,7 @@ export function DonorDashboardPage() {
                 {selectedDonation.remainingServings} / {selectedDonation.totalServings} servings open
               </span>
             </div>
-            <ScreeningPanel screening={selectedDonation.screening} />
+            <ScreeningPanel screening={selectedDonation.screening} variant="inline" />
             <div className="space-y-2">
               <div className="text-[13px] font-semibold text-[var(--zw-ink)]">
                 Recipient NGO allocations ({selectedAllocations.length})
