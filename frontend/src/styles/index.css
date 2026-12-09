@@ -138,32 +138,6 @@
   to { opacity: 1; }
 }
 
-@keyframes zw-char-reveal {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 4px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.zw-hero-char {
-  display: inline-block;
-  animation: zw-char-reveal 155ms var(--ease-out) both;
-}
-
-@keyframes zw-caret-soft {
-  0%, 48% { opacity: 0.85; }
-  50%, 98% { opacity: 0.15; }
-  100% { opacity: 0; }
-}
-
-.zw-hero-caret {
-  animation: zw-caret-soft 680ms ease-in-out 2 forwards;
-}
-
 @keyframes zw-pill-swap {
   from {
     opacity: 0;
@@ -278,15 +252,6 @@ html[data-theme="dark"] .zw-leaflet-map .leaflet-bar a:hover {
     scroll-behavior: auto !important;
   }
 
-  .zw-hero-char {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
-
-  .zw-hero-caret {
-    display: none !important;
-  }
 
   .zw-pill-swap,
   .zw-card-enter {
