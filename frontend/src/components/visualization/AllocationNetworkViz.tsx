@@ -52,14 +52,44 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
     }
   };
 
-  const donors = useMemo(
-    () => organizations.filter((o) => o.role === 'donor'),
-    [organizations],
-  );
-  const ngos = useMemo(
-    () => organizations.filter((o) => o.role === 'ngo'),
-    [organizations],
-  );
+  const donors = useMemo(() => {
+    const donationMap = new Map(donations.map((d) => [d.id, d]));
+    const activeDonorIds = new Set<string>();
+    for (const alc of allocations) {
+      if (alc.status === 'cancelled' || alc.status === 'pickup_unsuccessful') continue;
+      const don = donationMap.get(alc.donationId);
+      if (don) activeDonorIds.add(don.donorId);
+    }
+    const openDonorIds = new Set(
+      donations.filter((d) => d.remainingServings > 0).map((d) => d.donorId),
+    );
+    return organizations
+      .filter((o) => o.role === 'donor')
+      .sort((a, b) => {
+        const scoreA = (activeDonorIds.has(a.id) ? 2 : 0) + (openDonorIds.has(a.id) ? 1 : 0);
+        const scoreB = (activeDonorIds.has(b.id) ? 2 : 0) + (openDonorIds.has(b.id) ? 1 : 0);
+        return scoreB - scoreA;
+      })
+      .slice(0, 6);
+  }, [allocations, donations, organizations]);
+
+  const ngos = useMemo(() => {
+    const activeNgoIds = new Set(
+      allocations
+        .filter((alc) => alc.status !== 'cancelled' && alc.status !== 'pickup_unsuccessful')
+        .map((alc) => alc.ngoId),
+    );
+    return organizations
+      .filter((o) => o.role === 'ngo')
+      .sort((a, b) => {
+        const activeDiff = (activeNgoIds.has(b.id) ? 1 : 0) - (activeNgoIds.has(a.id) ? 1 : 0);
+        if (activeDiff !== 0) return activeDiff;
+        const capA = (a.dailyCapacityServings ?? 0) - computeNgoUsedServings(a.id, allocations);
+        const capB = (b.dailyCapacityServings ?? 0) - computeNgoUsedServings(b.id, allocations);
+        return capB - capA;
+      })
+      .slice(0, 6);
+  }, [allocations, organizations]);
 
   const donorPositions = useMemo(() => {
     const map = new Map<string, { x: number; y: number }>();
@@ -82,12 +112,15 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
   const edges = useMemo<RouteEdge[]>(() => {
     const result: RouteEdge[] = [];
     const donationMap = new Map(donations.map((d) => [d.id, d]));
+    const visibleDonorIds = new Set(donors.map((d) => d.id));
+    const visibleNgoIds = new Set(ngos.map((n) => n.id));
 
     // Active allocation routes
     for (const alc of allocations) {
       if (alc.status === 'cancelled' || alc.status === 'pickup_unsuccessful') continue;
       const don = donationMap.get(alc.donationId);
       if (!don) continue;
+      if (!visibleDonorIds.has(don.donorId) || !visibleNgoIds.has(alc.ngoId)) continue;
       result.push({
         id: `alc-${alc.id}`,
         kind: 'active',
@@ -103,6 +136,7 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
     const openDonations = donations.filter(
       (d) =>
         d.remainingServings > 0 &&
+        visibleDonorIds.has(d.donorId) &&
         d.screening.outcome === 'eligible_for_consideration' &&
         (d.status === 'available' || d.status === 'matched' || d.status === 'allocated' || d.status === 'pickup_scheduled'),
     );

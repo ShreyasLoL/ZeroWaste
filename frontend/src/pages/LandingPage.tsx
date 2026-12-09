@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import NumberFlow from '@number-flow/react';
 import {
   ArrowRight,
@@ -13,7 +13,6 @@ import { AuthDialog } from '@/components/layout/AuthDialog';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import type { OrganizationRole } from '@/types/domain';
-import { AllocationNetworkViz } from '@/components/visualization/AllocationNetworkViz';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Panel } from '@/components/ui/Panel';
@@ -572,31 +571,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* SECTION 5 — Live Intelligence Topology Preview */}
-        <section className="border-b border-[var(--zw-border)] bg-[var(--zw-canvas)]">
-          <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 lg:py-24 space-y-8">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="max-w-2xl space-y-2">
-                <h2 className="font-serif text-[clamp(28px,3.2vw,40px)] font-semibold leading-[1.12] tracking-[-0.02em] text-[var(--zw-ink)]">
-                  Allocation paths across the active demonstration session.
-                </h2>
-                <p className="text-[16px] text-[var(--zw-ink-muted)]">
-                  Solid lines trace active reservations; dashed paths show compatible candidate matches computed deterministically from open capacity and deadlines.
-                </p>
-              </div>
-              <Link to="/intelligence">
-                <Button variant="secondary">
-                  Open full intelligence view
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </Link>
-            </div>
-
-            <AllocationNetworkViz compact />
-          </div>
-        </section>
-
-        {/* SECTION 6 — Transparent Session Totals (no fabricated real-world claims) */}
+        {/* SECTION 5 — Transparent Session Totals (no fabricated real-world claims) */}
         <section id="impact" className="border-b border-[var(--zw-border)] bg-[var(--zw-surface)]">
           <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 space-y-6">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
