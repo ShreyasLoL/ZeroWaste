@@ -28,6 +28,7 @@ import { Panel } from '@/components/ui/Panel';
 import { Tabs } from '@/components/ui/Tabs';
 import { ScreeningPanel } from '@/features/donations/ScreeningPanel';
 import { CompatibilityPanel } from '@/features/matching/CompatibilityPanel';
+import { ExpiryRiskCard } from '@/features/matching/ExpiryRiskCard';
 import { CollectionVerificationDialog } from '@/features/pickups/CollectionVerificationDialog';
 import { useLiveExpiryMonitor } from '@/hooks/useLiveClock';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
@@ -45,6 +46,10 @@ import {
 } from '@/lib/format';
 import { computeNgoUsedServings, validateAllocationRequest } from '@/lib/lifecycle';
 import { computeRecommendationsForNgo } from '@/lib/matching';
+import {
+  predictDonationExpiryRisk,
+  type ExpiryRiskPrediction,
+} from '@/lib/spoilageRiskModel';
 import { playSoundCue } from '@/lib/soundEngine';
 import type {
   Allocation,
@@ -170,6 +175,27 @@ export function NgoDashboardPage() {
   const selectedDonor = selectedDonation
     ? organizations.find((o) => o.id === selectedDonation.donorId)
     : undefined;
+
+  const ngoOrganizations = useMemo(
+    () => organizations.filter((o) => o.role === 'ngo'),
+    [organizations],
+  );
+
+  const expiryRisksByDonationId = useMemo(() => {
+    const map = new Map<string, ExpiryRiskPrediction>();
+    for (const rec of filteredRecommendations) {
+      const don = donations.find((d) => d.id === rec.donationId);
+      if (!don) continue;
+      const donor = organizations.find((o) => o.id === don.donorId);
+      map.set(don.id, predictDonationExpiryRisk(don, donor, ngoOrganizations, nowMs));
+    }
+    return map;
+  }, [filteredRecommendations, donations, organizations, ngoOrganizations, nowMs]);
+
+  const selectedRisk = selectedDonation
+    ? expiryRisksByDonationId.get(selectedDonation.id) ??
+      predictDonationExpiryRisk(selectedDonation, selectedDonor, ngoOrganizations, nowMs)
+    : null;
 
   useEffect(() => {
     if (selectedRec && selectedDonation) {
@@ -461,6 +487,7 @@ export function NgoDashboardPage() {
                     const timeInfo = formatRemainingDuration(don.expiresAt, nowMs);
                     const selected = selectedDonation?.id === don.id;
                     const avoidedClash = rec.avoidedAllergenMatches ?? [];
+                    const riskPred = expiryRisksByDonationId.get(don.id);
 
                     return (
                       <button
@@ -503,6 +530,23 @@ export function NgoDashboardPage() {
                             <Badge tone="oxblood">
                               {don.remainingServings} / {don.totalServings} servings open
                             </Badge>
+                            {riskPred && (
+                              <Badge
+                                tone={
+                                  riskPred.tier === 'critical'
+                                    ? 'error'
+                                    : riskPred.tier === 'elevated'
+                                      ? 'review'
+                                      : 'success'
+                                }
+                              >
+                                {riskPred.tier === 'critical'
+                                  ? `Critical risk · ${riskPred.riskPct}%`
+                                  : riskPred.tier === 'elevated'
+                                    ? `Elevated risk · ${riskPred.riskPct}%`
+                                    : `Low risk · ${riskPred.riskPct}%`}
+                              </Badge>
+                            )}
                             {don.allergens.length > 0 && (
                               <Badge
                                 tone={avoidedClash.length > 0 ? 'error' : 'review'}
@@ -663,6 +707,9 @@ export function NgoDashboardPage() {
 
                   {/* 7-factor Compatibility Panel */}
                   <CompatibilityPanel recommendation={selectedRec} />
+
+                  {/* Trained ML Expiry-Risk Forecast */}
+                  {selectedRisk && <ExpiryRiskCard prediction={selectedRisk} />}
 
                   {/* Screening details */}
                   <ScreeningPanel screening={selectedDonation.screening} compact />
@@ -1160,6 +1207,7 @@ export function NgoDashboardPage() {
               </Button>
             </form>
             <CompatibilityPanel recommendation={selectedRec} />
+            {selectedRisk && <ExpiryRiskCard prediction={selectedRisk} />}
             <ScreeningPanel screening={selectedDonation.screening} compact />
           </div>
         </Dialog>
