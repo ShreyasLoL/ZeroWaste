@@ -5,7 +5,6 @@ import {
   Popup,
   type GeoJSONSource,
   type MapLayerMouseEvent,
-  type StyleSpecification,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { clsx } from 'clsx';
@@ -40,37 +39,10 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function createMapStyle(isDark: boolean): StyleSpecification {
-  const tileUrl = isDark
-    ? 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'
-    : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  const attribution = isDark
-    ? '&copy; OpenStreetMap contributors &copy; CARTO'
-    : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-
-  return {
-    version: 8,
-    sources: {
-      osm: {
-        type: 'raster',
-        tiles: [tileUrl],
-        tileSize: 256,
-        attribution,
-      },
-    },
-    layers: [
-      {
-        id: 'osm-tiles',
-        type: 'raster',
-        source: 'osm',
-        paint: {
-          'raster-opacity': isDark ? 0.92 : 0.88,
-          'raster-saturation': isDark ? -0.15 : -0.25,
-          'raster-contrast': isDark ? 0.05 : 0.04,
-        },
-      },
-    ],
-  };
+function getMapStyleUrl(isDark: boolean): string {
+  return isDark
+    ? 'https://tiles.openfreemap.org/styles/dark'
+    : 'https://tiles.openfreemap.org/styles/positron';
 }
 
 export default function BangaloreHeroMapInner({
@@ -85,6 +57,9 @@ export default function BangaloreHeroMapInner({
 
   const theme = useThemeStore((s) => s.theme);
   const isDark = theme === 'dark';
+  const isDarkRef = useRef(isDark);
+  isDarkRef.current = isDark;
+  const loadedDarkRef = useRef<boolean>(isDark);
 
   const [strategy, setStrategy] = useState<OptimizerStrategy>('min_cost_max_flow');
   const [phaseIdx, setPhaseIdx] = useState<1 | 2 | 3 | 4>(1);
@@ -210,8 +185,13 @@ export default function BangaloreHeroMapInner({
       .filter((r): r is NonNullable<typeof r> => Boolean(r));
   }, [activeResult, networkSolution]);
 
+  const routePairsRef = useRef(routePairs);
+  routePairsRef.current = routePairs;
+
   // Helper to attach/refresh GeoJSON sources & styled layers cleanly
-  const syncMapLayers = (map: MapLibreMap, dark: boolean) => {
+  const syncMapLayers = (map: MapLibreMap, dark: boolean, pairs = routePairsRef.current) => {
+    if (!map.isStyleLoaded()) return;
+
     const oxblood = dark ? '#D9798C' : '#702D3D';
     const rose = dark ? '#9E6873' : '#C4A4AA';
     const forest = dark ? '#7AD39B' : '#205638';
@@ -219,7 +199,7 @@ export default function BangaloreHeroMapInner({
 
     const routeGeoJson: GeoJSON.FeatureCollection = {
       type: 'FeatureCollection',
-      features: routePairs.map((rp) => ({
+      features: pairs.map((rp) => ({
         type: 'Feature',
         properties: {
           servings: rp.edge.servings,
@@ -355,9 +335,12 @@ export default function BangaloreHeroMapInner({
         ? [BANGALORE_CENTER.lng - 0.055, BANGALORE_CENTER.lat]
         : [BANGALORE_CENTER.lng, BANGALORE_CENTER.lat];
 
+    const initialDark = isDarkRef.current;
+    loadedDarkRef.current = initialDark;
+
     const map = new MapLibreMap({
       container,
-      style: createMapStyle(isDark),
+      style: getMapStyleUrl(initialDark),
       center: initialCenter,
       zoom: anchorMode === 'right' ? 11.15 : 10.75,
       minZoom: 10.4,
@@ -418,7 +401,7 @@ export default function BangaloreHeroMapInner({
     };
 
     map.on('load', () => {
-      syncMapLayers(map, useThemeStore.getState().theme === 'dark');
+      syncMapLayers(map, isDarkRef.current, routePairsRef.current);
 
       map.on('click', 'donor-circles', handleDonorClick);
       map.on('click', 'ngo-circles', handleNgoClick);
@@ -461,19 +444,20 @@ export default function BangaloreHeroMapInner({
     });
   }, [anchorMode]);
 
-  // Swap basemap tiles and layer paint cleanly when dark/light mode changes
+  // Swap basemap style and layer paint cleanly only when dark/light mode changes
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || loadedDarkRef.current === isDark) return;
+    loadedDarkRef.current = isDark;
     const applyStyle = () => {
-      syncMapLayers(map, isDark);
+      syncMapLayers(map, isDark, routePairsRef.current);
     };
     map.once('style.load', applyStyle);
-    map.setStyle(createMapStyle(isDark));
+    map.setStyle(getMapStyleUrl(isDark));
     return () => {
       map.off('style.load', applyStyle);
     };
-  }, [isDark, routePairs]);
+  }, [isDark]);
 
   // Run smooth one-shot animation across Bengaluru routes when loaded, replayed, or strategy changed
   useEffect(() => {
@@ -487,20 +471,29 @@ export default function BangaloreHeroMapInner({
 
     const applySettledState = () => {
       if (!map.isStyleLoaded()) return;
-      syncMapLayers(map, isDark);
+      syncMapLayers(map, isDark, routePairs);
       const forest = isDark ? '#7AD39B' : '#205638';
-      map.setPaintProperty('knn-lines', 'line-opacity', 0.14);
-      map.setPaintProperty('route-lines', 'line-opacity', 0.85);
-      map.setPaintProperty('route-lines', 'line-color', forest);
+      if (map.getLayer('knn-lines')) {
+        map.setPaintProperty('knn-lines', 'line-opacity', 0.14);
+      }
+      if (map.getLayer('route-lines')) {
+        map.setPaintProperty('route-lines', 'line-opacity', 0.85);
+        map.setPaintProperty('route-lines', 'line-color', forest);
+      }
       const courierSrc = map.getSource('couriers') as GeoJSONSource | undefined;
       courierSrc?.setData({ type: 'FeatureCollection', features: [] });
       setPhaseIdx(4);
     };
 
     if (prefersReducedMotion) {
-      if (map.isStyleLoaded()) applySettledState();
-      else map.once('load', applySettledState);
-      return;
+      if (map.isStyleLoaded()) {
+        applySettledState();
+        return;
+      }
+      map.once('style.load', applySettledState);
+      return () => {
+        map.off('style.load', applySettledState);
+      };
     }
 
     let cancelled = false;
@@ -522,26 +515,38 @@ export default function BangaloreHeroMapInner({
         // Phase 1: Spatial k-NN candidate pruning wave
         const f = Math.min(1, elapsedSec / 2.2);
         setPhaseIdx(1);
-        map.setPaintProperty('knn-lines', 'line-opacity', 0.15 + f * 0.4);
-        map.setPaintProperty('route-lines', 'line-opacity', 0);
+        if (map.getLayer('knn-lines')) {
+          map.setPaintProperty('knn-lines', 'line-opacity', 0.15 + f * 0.4);
+        }
+        if (map.getLayer('route-lines')) {
+          map.setPaintProperty('route-lines', 'line-opacity', 0);
+        }
         const courierSrc = map.getSource('couriers') as GeoJSONSource | undefined;
         courierSrc?.setData({ type: 'FeatureCollection', features: [] });
       } else if (elapsedSec < 4.5) {
         // Phase 2: Solver picks winning allocation routes; non-selected k-NN fades
         const f = easeInOutCubic((elapsedSec - 2.2) / 2.3);
         setPhaseIdx(2);
-        map.setPaintProperty('knn-lines', 'line-opacity', 0.55 - f * 0.4);
-        map.setPaintProperty('route-lines', 'line-opacity', f * 0.88);
-        map.setPaintProperty('route-lines', 'line-color', oxblood);
+        if (map.getLayer('knn-lines')) {
+          map.setPaintProperty('knn-lines', 'line-opacity', 0.55 - f * 0.4);
+        }
+        if (map.getLayer('route-lines')) {
+          map.setPaintProperty('route-lines', 'line-opacity', f * 0.88);
+          map.setPaintProperty('route-lines', 'line-color', oxblood);
+        }
         const courierSrc = map.getSource('couriers') as GeoJSONSource | undefined;
         courierSrc?.setData({ type: 'FeatureCollection', features: [] });
       } else if (elapsedSec < TOTAL_STORY_SECONDS) {
         // Phase 3: Coordinated fleet wave moves along all solved routes smoothly
         const f = easeInOutCubic((elapsedSec - 4.5) / (TOTAL_STORY_SECONDS - 4.5));
         setPhaseIdx(3);
-        map.setPaintProperty('knn-lines', 'line-opacity', 0.14);
-        map.setPaintProperty('route-lines', 'line-opacity', 0.88);
-        map.setPaintProperty('route-lines', 'line-color', f > 0.92 ? forest : oxblood);
+        if (map.getLayer('knn-lines')) {
+          map.setPaintProperty('knn-lines', 'line-opacity', 0.14);
+        }
+        if (map.getLayer('route-lines')) {
+          map.setPaintProperty('route-lines', 'line-opacity', 0.88);
+          map.setPaintProperty('route-lines', 'line-color', f > 0.92 ? forest : oxblood);
+        }
 
         const courierFeatures: GeoJSON.Feature<GeoJSON.Point>[] = routePairs.map((rp) => {
           const lng = rp.from[0] + (rp.to[0] - rp.from[0]) * f;
@@ -566,15 +571,16 @@ export default function BangaloreHeroMapInner({
 
     const kick = () => {
       if (cancelled) return;
-      syncMapLayers(map, isDark);
+      syncMapLayers(map, isDark, routePairs);
       rafRef.current = requestAnimationFrame(frame);
     };
 
     if (map.isStyleLoaded()) kick();
-    else map.once('load', kick);
+    else map.once('style.load', kick);
 
     return () => {
       cancelled = true;
+      map.off('style.load', kick);
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
