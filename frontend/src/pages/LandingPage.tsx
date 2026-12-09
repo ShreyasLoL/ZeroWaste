@@ -954,10 +954,10 @@ export function LandingPage() {
         </section>
 
         {/* SECTION 5 — Transparent Session Totals (no fabricated real-world claims) */}
-        <section id="impact" className="border-b border-[var(--zw-border)] bg-[var(--zw-surface)]">
-          <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 space-y-6">
+        <section id="impact" className="border-b border-[var(--zw-border)] bg-[var(--zw-canvas)]">
+          <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 lg:py-20 space-y-8">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 className="font-serif text-[28px] font-semibold text-[var(--zw-ink)]">
+              <h2 className="font-serif text-[28px] font-semibold tracking-[-0.015em] text-[var(--zw-ink)]">
                 Demonstration session ledger
               </h2>
               <span className="text-[13px] text-[var(--zw-ink-muted)]">
@@ -965,28 +965,28 @@ export function LandingPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] p-5">
+            <div className="grid grid-cols-2 lg:grid-cols-4 border-y border-[var(--zw-border)] [&>*]:border-[var(--zw-border)] [&>*:nth-child(n+3)]:border-t lg:[&>*:nth-child(n+3)]:border-t-0 [&>*:nth-child(2n)]:border-l lg:[&>*:nth-child(n+2)]:border-l">
+              <div className="py-6 pr-4 sm:pr-6 lg:px-8 lg:pl-0">
                 <div className="text-[13px] text-[var(--zw-ink-muted)]">Servings offered</div>
-                <div className="mt-1 font-serif text-[36px] font-semibold tabular-nums text-[var(--zw-ink)]">
+                <div className="mt-1 font-serif text-[clamp(32px,3.4vw,42px)] font-semibold leading-none tabular-nums text-[var(--zw-ink)]">
                   <NumberFlow value={impact.totalServingsOffered} />
                 </div>
               </div>
-              <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] p-5">
+              <div className="py-6 pl-4 sm:pl-6 lg:px-8">
                 <div className="text-[13px] text-[var(--zw-ink-muted)]">Servings allocated</div>
-                <div className="mt-1 font-serif text-[36px] font-semibold tabular-nums text-[var(--zw-oxblood)]">
+                <div className="mt-1 font-serif text-[clamp(32px,3.4vw,42px)] font-semibold leading-none tabular-nums text-[var(--zw-oxblood)]">
                   <NumberFlow value={impact.totalServingsAllocated} />
                 </div>
               </div>
-              <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] p-5">
+              <div className="py-6 pr-4 sm:pr-6 lg:px-8">
                 <div className="text-[13px] text-[var(--zw-ink-muted)]">Servings distributed</div>
-                <div className="mt-1 font-serif text-[36px] font-semibold tabular-nums text-[var(--zw-ink)]">
+                <div className="mt-1 font-serif text-[clamp(32px,3.4vw,42px)] font-semibold leading-none tabular-nums text-[var(--zw-ink)]">
                   <NumberFlow value={impact.totalServingsDistributed} />
                 </div>
               </div>
-              <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] p-5">
+              <div className="py-6 pl-4 sm:pl-6 lg:px-8 lg:pr-0">
                 <div className="text-[13px] text-[var(--zw-ink-muted)]">Active allocation routes</div>
-                <div className="mt-1 font-serif text-[36px] font-semibold tabular-nums text-[var(--zw-ink)]">
+                <div className="mt-1 font-serif text-[clamp(32px,3.4vw,42px)] font-semibold leading-none tabular-nums text-[var(--zw-ink)]">
                   <NumberFlow value={impact.activeAllocationRoutes} />
                 </div>
               </div>
@@ -995,7 +995,7 @@ export function LandingPage() {
         </section>
 
         {/* SECTION 7 — Closing Invitation */}
-        <section className="bg-[var(--zw-canvas)]">
+        <section className="bg-[var(--zw-surface)]">
           <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 lg:py-20 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="max-w-xl space-y-2">
               <h2 className="font-serif text-[clamp(28px,3vw,38px)] font-semibold leading-tight text-[var(--zw-ink)]">
