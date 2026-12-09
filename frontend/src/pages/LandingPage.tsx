@@ -64,7 +64,11 @@ const HERO_HEADLINE = 'Surplus has somewhere to go.';
 
 const BEAT_ONE_START_MS = 60;
 const BEAT_ONE_STEP_MS = 74;
-const BEAT_TWO_START_MS = 1200;
+const QUESTION_SHOW_MS = 575;
+const QUESTION_HIDE_MS = 880;
+const DOT_SHOW_MS = [915, 1010, 1105] as const;
+const DOTS_CLEAR_MS = 1275;
+const BEAT_TWO_START_MS = 1320;
 const BEAT_TWO_STEP_MS = 56;
 const CHAR_REVEAL_MS = 165;
 
@@ -100,7 +104,7 @@ const HERO_WORDS = (() => {
 
 const HERO_CHAR_DELAYS_MS = HERO_WORDS.flatMap((w) => w.chars.map((c) => c.delayMs));
 const HERO_LAST_CHAR_MS = HERO_CHAR_DELAYS_MS[HERO_CHAR_DELAYS_MS.length - 1] ?? BEAT_TWO_START_MS;
-const CARET_FADE_START_MS = HERO_LAST_CHAR_MS + 280;
+const CARET_FADE_START_MS = HERO_LAST_CHAR_MS + 260;
 const CARET_FADE_END_MS = CARET_FADE_START_MS + 340;
 
 interface MeasuredCharBox {
@@ -118,8 +122,16 @@ function easeOutQuadCubic(t: number): number {
 function HeroTypedHeadline({ immediate }: { immediate: boolean }) {
   const wrapRef = useRef<HTMLSpanElement | null>(null);
   const caretRef = useRef<HTMLSpanElement | null>(null);
+  const suffixWrapRef = useRef<HTMLSpanElement | null>(null);
+  const questionRef = useRef<HTMLSpanElement | null>(null);
+  const dotsContainerRef = useRef<HTMLSpanElement | null>(null);
+  const dotRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const charRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const boxesRef = useRef<MeasuredCharBox[]>([]);
+  const suffixMetricsRef = useRef<{ qWidth: number; dotRights: number[] }>({
+    qWidth: 0,
+    dotRights: [0, 0, 0],
+  });
 
   const measureBoxes = useCallback(() => {
     const wrap = wrapRef.current;
@@ -135,6 +147,17 @@ function HeroTypedHeadline({ immediate }: { immediate: boolean }) {
         height: r.height,
       };
     });
+
+    const qRect = questionRef.current?.getBoundingClientRect();
+    const dotsWrapRect = dotsContainerRef.current?.getBoundingClientRect();
+    suffixMetricsRef.current = {
+      qWidth: qRect ? qRect.width : 0,
+      dotRights: [0, 1, 2].map((idx) => {
+        const d = dotRefs.current[idx];
+        if (!d || !dotsWrapRect) return 0;
+        return d.getBoundingClientRect().right - dotsWrapRect.left;
+      }),
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -150,12 +173,22 @@ function HeroTypedHeadline({ immediate }: { immediate: boolean }) {
   }, [measureBoxes]);
 
   useEffect(() => {
+    const hideTransientSuffix = () => {
+      if (questionRef.current) {
+        questionRef.current.style.opacity = '0';
+      }
+      for (const d of dotRefs.current) {
+        if (d) d.style.opacity = '0';
+      }
+    };
+
     const showAllStatic = () => {
       for (const el of charRefs.current) {
         if (!el) continue;
         el.style.opacity = '1';
         el.style.transform = 'translate3d(0, 0, 0)';
       }
+      hideTransientSuffix();
       if (caretRef.current) {
         caretRef.current.style.opacity = '0';
       }
@@ -191,22 +224,69 @@ function HeroTypedHeadline({ immediate }: { immediate: boolean }) {
         }
       }
 
+      const box6 = boxes[6];
+      if (suffixWrapRef.current && box6 && box6.height > 0) {
+        suffixWrapRef.current.style.transform = `translate3d(${box6.right.toFixed(1)}px, ${box6.top.toFixed(1)}px, 0)`;
+      }
+
+      const inQuestionBeat = elapsed >= QUESTION_SHOW_MS && elapsed < QUESTION_HIDE_MS;
+      const inDotsBeat = elapsed >= DOT_SHOW_MS[0] && elapsed < DOTS_CLEAR_MS;
+
+      if (questionRef.current) {
+        if (inQuestionBeat) {
+          const qp = easeOutQuadCubic((elapsed - QUESTION_SHOW_MS) / 90);
+          questionRef.current.style.opacity = String(qp);
+          questionRef.current.style.transform = `translate3d(0, ${(1 - qp) * 3}px, 0)`;
+        } else {
+          questionRef.current.style.opacity = '0';
+        }
+      }
+
+      let lastVisibleDot = -1;
+      for (let k = 0; k < DOT_SHOW_MS.length; k++) {
+        const d = dotRefs.current[k];
+        if (!d) continue;
+        if (inDotsBeat && elapsed >= DOT_SHOW_MS[k]!) {
+          lastVisibleDot = k;
+          const dp = easeOutQuadCubic((elapsed - DOT_SHOW_MS[k]!) / 80);
+          d.style.opacity = String(dp);
+          d.style.transform = `translate3d(0, ${(1 - dp) * 2}px, 0)`;
+        } else {
+          d.style.opacity = '0';
+        }
+      }
+
       const caret = caretRef.current;
       if (caret && boxes.length > 0) {
         const targetIdx = latestIdx >= 0 ? latestIdx : 0;
-        const box = boxes[targetIdx];
-        if (box && box.height > 0) {
-          const cx = latestIdx >= 0 ? box.right + 2 : Math.max(0, box.left - 3);
-          const cy = box.top + box.height * 0.11;
-          const ch = Math.max(20, box.height * 0.78);
+        let caretBox = boxes[targetIdx];
+        let cx = latestIdx >= 0 && caretBox ? caretBox.right + 2 : caretBox ? Math.max(0, caretBox.left - 3) : 0;
+
+        if (elapsed >= QUESTION_SHOW_MS && elapsed < BEAT_TWO_START_MS && box6 && box6.height > 0) {
+          caretBox = box6;
+          if (inQuestionBeat) {
+            cx = box6.right + suffixMetricsRef.current.qWidth + 2;
+          } else if (inDotsBeat && lastVisibleDot >= 0) {
+            cx = box6.right + (suffixMetricsRef.current.dotRights[lastVisibleDot] ?? 0) + 2;
+          } else {
+            cx = box6.right + 2;
+          }
+        }
+
+        if (caretBox && caretBox.height > 0) {
+          const cy = caretBox.top + caretBox.height * 0.11;
+          const ch = Math.max(20, caretBox.height * 0.78);
           caret.style.height = `${ch.toFixed(1)}px`;
           caret.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
 
           let caretOpacity = 0.88;
-          if (elapsed > BEAT_ONE_START_MS + BEAT_ONE_STEP_MS * 6 + CHAR_REVEAL_MS && elapsed < BEAT_TWO_START_MS) {
-            caretOpacity = 0.62 + 0.28 * Math.cos(((elapsed - 650) / 360) * Math.PI);
+          if (inQuestionBeat || (inDotsBeat && elapsed >= DOT_SHOW_MS[2])) {
+            caretOpacity = 0.68 + 0.24 * Math.cos(((elapsed - QUESTION_SHOW_MS) / 260) * Math.PI);
           } else if (elapsed >= CARET_FADE_START_MS) {
-            const fadeT = Math.min(1, (elapsed - CARET_FADE_START_MS) / (CARET_FADE_END_MS - CARET_FADE_START_MS));
+            const fadeT = Math.min(
+              1,
+              (elapsed - CARET_FADE_START_MS) / (CARET_FADE_END_MS - CARET_FADE_START_MS),
+            );
             caretOpacity = 0.88 * (1 - fadeT);
           }
           caret.style.opacity = String(Math.max(0, caretOpacity));
@@ -250,6 +330,35 @@ function HeroTypedHeadline({ immediate }: { immediate: boolean }) {
             {wordObj.hasSpace ? '\u00A0' : null}
           </span>
         ))}
+        {!immediate && (
+          <span
+            ref={suffixWrapRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-0 select-none whitespace-nowrap"
+          >
+            <span
+              ref={questionRef}
+              style={{ opacity: 0 }}
+              className="inline-block will-change-[transform,opacity]"
+            >
+              ?
+            </span>
+            <span ref={dotsContainerRef} className="absolute top-0 left-0 inline-block whitespace-nowrap">
+              {[0, 1, 2].map((dotIdx) => (
+                <span
+                  key={dotIdx}
+                  ref={(node) => {
+                    dotRefs.current[dotIdx] = node;
+                  }}
+                  style={{ opacity: 0 }}
+                  className="inline-block will-change-[transform,opacity]"
+                >
+                  .
+                </span>
+              ))}
+            </span>
+          </span>
+        )}
         {!immediate && (
           <span
             ref={caretRef}
@@ -334,7 +443,7 @@ export function LandingPage() {
     const fallbackTimer = window.setTimeout(() => {
       paragraphRevealedRef.current = true;
       setShowParagraph(true);
-    }, 2400);
+    }, 2480);
     return () => window.clearTimeout(fallbackTimer);
   }, [showParagraph, prefersReducedMotion]);
 
