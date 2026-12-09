@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clsx } from 'clsx';
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ImagePlus, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
+import { analyzeSurplusIntake } from '@/lib/aiIntakeAssistant';
 import { playSoundCue } from '@/lib/soundEngine';
 import {
   ALLERGEN_LABELS,
@@ -54,6 +55,18 @@ export function CreateDonationDialog({
   const [totalServings, setTotalServings] = useState('50');
   const [dietaryTags, setDietaryTags] = useState<DietaryTag[]>(['vegetarian']);
 
+  const [aiNote, setAiNote] = useState('');
+  const [aiImageName, setAiImageName] = useState<string | null>(null);
+  const [aiImageData, setAiImageData] = useState<{ base64: string; mimeType: string } | null>(null);
+  const [aiRunning, setAiRunning] = useState(false);
+  const [aiFeedback, setAiFeedback] = useState<{
+    engine: string;
+    visualFreshnessNote: string | null;
+    warnings: string[];
+    disclaimer: string;
+  } | null>(null);
+  const aiFileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [preparedAt, setPreparedAt] = useState(() =>
     toDatetimeLocalValue(new Date(now - 45 * 60_000).toISOString()),
   );
@@ -101,6 +114,11 @@ export function CreateDonationDialog({
     setPickupEnd(toDatetimeLocalValue(new Date(t + 2.5 * 3_600_000).toISOString()));
     setExpiresAt(toDatetimeLocalValue(new Date(t + 3 * 3_600_000).toISOString()));
     setFieldErrors({});
+    setAiNote('');
+    setAiImageName(null);
+    setAiImageData(null);
+    setAiRunning(false);
+    setAiFeedback(null);
   }, [donor.addressLabel]);
 
   useEffect(() => {
@@ -242,6 +260,74 @@ export function CreateDonationDialog({
     setDietaryTags((prev) => (prev.includes(item) ? prev.filter((t) => t !== item) : [...prev, item]));
   };
 
+  const handleAiPhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error('Please pick a photo smaller than 4 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      const base64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
+      setAiImageName(file.name);
+      setAiImageData({
+        base64,
+        mimeType: file.type || 'image/jpeg',
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAiExtract = async () => {
+    if (!aiNote.trim() && !aiImageData) {
+      toast.error('Describe the food batch or attach a photo first.');
+      return;
+    }
+    setAiRunning(true);
+    try {
+      const result = await analyzeSurplusIntake({
+        note: aiNote,
+        imageBase64: aiImageData?.base64,
+        imageMimeType: aiImageData?.mimeType,
+      });
+      setTitle(result.title);
+      setCategory(result.category);
+      setQuantityValue(String(result.quantityValue));
+      setQuantityUnit(result.quantityUnit);
+      setTotalServings(String(result.totalServings));
+      setStorageCondition(result.storageCondition);
+      setPreparedAt(
+        toDatetimeLocalValue(
+          new Date(Date.now() - result.preparedHoursAgo * 3_600_000).toISOString(),
+        ),
+      );
+      setAllergens(result.allergens);
+      setDietaryTags(result.dietaryTags);
+      setHandlingNotes(result.handlingNotes);
+      setFieldErrors({});
+      setAiFeedback({
+        engine:
+          result.engine === 'gemini-2.5-flash'
+            ? 'Gemini 2.5 Flash (Vision + NLP)'
+            : 'Local Kitchen NLP Extractor',
+        visualFreshnessNote: result.visualFreshnessNote,
+        warnings: result.warnings,
+        disclaimer: result.disclaimer,
+      });
+      playSoundCue('step');
+      toast.success('AI extracted donation details', {
+        description: 'Review quantity, storage, and allergens before submitting.',
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to analyze note.');
+    } finally {
+      setAiRunning(false);
+    }
+  };
+
   return (
     <Dialog
       open={open}
@@ -283,6 +369,101 @@ export function CreateDonationDialog({
       <form onSubmit={handleSubmit} className="space-y-4">
         {step === 1 && (
           <div className="space-y-4">
+            {/* Optional AI Quick-Fill (kitchen note or food tray photo) */}
+            <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-dusty-rose)]/70 bg-[var(--zw-rose-wash)]/30 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--zw-oxblood)]">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  AI Quick-Fill (kitchen note or tray photo)
+                </span>
+                <span className="text-[11px] text-[var(--zw-ink-muted)]">
+                  Extracts servings, storage &amp; allergens
+                </span>
+              </div>
+
+              <label htmlFor="ai-intake-note" className="sr-only">
+                Describe surplus food batch for AI extraction
+              </label>
+              <textarea
+                id="ai-intake-note"
+                rows={2}
+                value={aiNote}
+                onChange={(e) => setAiNote(e.target.value)}
+                placeholder="e.g. ~15 kg paneer biryani and 50 rotis from lunch buffet, kept warm since 45 mins ago…"
+                className="w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[13px] text-[var(--zw-ink)]"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={aiFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleAiPhotoSelect}
+                    className="sr-only"
+                    aria-label="Upload tray photo for AI inspection"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => aiFileInputRef.current?.click()}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-2.5 text-[12px] font-medium text-[var(--zw-ink)] hover:border-[var(--zw-oxblood)] cursor-pointer"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5 text-[var(--zw-oxblood)]" aria-hidden="true" />
+                    {aiImageName ? 'Change tray photo' : 'Attach tray photo'}
+                  </button>
+                  {aiImageName && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--zw-border)] bg-[var(--zw-surface)] px-2.5 py-0.5 text-[11.5px] text-[var(--zw-ink)]">
+                      <span className="max-w-[140px] truncate">{aiImageName}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAiImageName(null);
+                          setAiImageData(null);
+                          if (aiFileInputRef.current) aiFileInputRef.current.value = '';
+                        }}
+                        aria-label="Remove attached photo"
+                        className="text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)] cursor-pointer"
+                      >
+                        <X className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </span>
+                  )}
+                </div>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  loading={aiRunning}
+                  onClick={handleAiExtract}
+                  disabled={!aiNote.trim() && !aiImageData}
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Extract details
+                </Button>
+              </div>
+
+              {aiFeedback && (
+                <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)]/90 px-3 py-2 text-[11.5px] space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--zw-ink)]">
+                      Filled via {aiFeedback.engine}
+                    </span>
+                    <span className="text-[var(--zw-ink-muted)]">Human verification required</span>
+                  </div>
+                  {aiFeedback.visualFreshnessNote && (
+                    <p className="text-[var(--zw-ink)]">{aiFeedback.visualFreshnessNote}</p>
+                  )}
+                  {aiFeedback.warnings.map((w, idx) => (
+                    <p key={idx} className="text-[var(--zw-review-fg)]">
+                      {w}
+                    </p>
+                  ))}
+                  <p className="text-[var(--zw-ink-muted)]">{aiFeedback.disclaimer}</p>
+                </div>
+              )}
+            </div>
+
             <div>
               <label htmlFor="don-title" className="block text-[13px] font-semibold text-[var(--zw-ink)]">
                 Food description
