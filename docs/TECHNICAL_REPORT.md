@@ -40,8 +40,8 @@ Because open real-time institutional kitchen spoilage logs are unavailable witho
 
 - **Geography:** 12 seeded Bengaluru donor clusters (Indiranagar, Koramangala, MG Road & CBD, Jayanagar, Whitefield, Electronic City, HSR Layout, Malleswaram, Hebbal & Manyata, Marathahalli, JP Nagar, Banashankari) and 10 NGO service clusters (Shivajinagar, Tannery Road, KR Puram, Bommanahalli, Peenya & Yeshwanthpur, Chamrajpet, Ejipura, BTM & Wilson Garden, Yelahanka, Panathur & Varthur).
 - **Scale & Splits:**
-  - Local baseline dataset (`ml/train_local_baseline.mjs`): **12,000** records (**8,400** train / **1,800** validation / **1,800** held-out test), positive uncollected-expiry rate **38.83%** (`0.3883`).
-  - Google Colab GPU notebook (`ml/train_spoilage_risk_colab.ipynb`): scales the identical generator to **25,000** records with Logistic Regression & `HistGradientBoostingClassifier` baselines and PyTorch GPU training.
+  - Google Colab GPU notebook (`ml/train_spoilage_risk_colab.ipynb`): **25,000** records (**17,500** train / **3,750** validation / **3,750** held-out test), positive uncollected-expiry rate **38.98%** (`0.3898`) — active weights exported to `frontend/src/lib/models/spoilageRiskWeights.json`.
+  - Offline Node baseline (`ml/train_local_baseline.mjs`): **12,000** records (**8,400** / **1,800** / **1,800**) for zero-GPU local reproduction.
 - **17 Input Features:**
   1. `remainingWindowHours`, `prepAgeHours`, `logServings` (`ln(1 + servings)`), `nearestNgoDistanceKm` (Haversine km to nearest open compatible NGO), `compatibleNgoCount` (within 8 km & cold-chain capable), `hasColdChainMatch` (`0`/`1`), cyclical dispatch time (`hourSin`, `hourCos`).
   2. One-hot category flags (`cooked_meals`, `bakery_pastry`, `fresh_produce`, `packaged_dry`, `dairy_chilled`).
@@ -54,25 +54,34 @@ Because open real-time institutional kitchen spoilage logs are unavailable witho
 
 ### 4.1 Expiry-Risk Neural Network (`17 → 32 → 16 → 1`)
 - **Architecture:** Feedforward Multi-Layer Perceptron (`Linear(17, 32) → ReLU → Linear(32, 16) → ReLU → Linear(16, 1) → Sigmoid`).
-- **Optimization:** He normal weight initialization, mini-batch **AdamW** (`lr = 0.004`, `weight_decay = 1e-4`, `batch_size = 128`), binary cross-entropy loss, and validation-loss early stopping (patience 7, up to 45 epochs).
+- **Optimization:** Trained on **Google Colab NVIDIA Tesla T4 GPU** using `PyTorch 2.14.1+cu130` (`AdamW`, `lr = 3e-3`, `weight_decay = 1e-4`, `CosineAnnealingLR` over 50 epochs, `batch_size = 128`, validation-loss early stopping).
 - **Explainability:** At inference (`predictDonationExpiryRisk`), each semantic feature group (remaining window, elapsed age, serving count, nearest NGO distance, local NGO density, cold-chain coverage, thermal regime) is ablated back to the training baseline to compute real per-donation `% risk` attribution drivers shown in `ExpiryRiskCard.tsx`.
 
-### 4.2 Held-Out Test Set Metrics (`testSamples = 1,800`)
-All metrics below were measured directly on the unseen held-out test partition and persisted inside `frontend/src/lib/models/spoilageRiskWeights.json` (`version: 2026.12.1`):
+### 4.2 Held-Out Test Set Metrics (`testSamples = 3,750`) & Baseline Comparison
+All metrics below were measured on the unseen 3,750-sample held-out test partition from the Google Colab T4 GPU run (`frontend/src/lib/models/spoilageRiskWeights.json`, `version: 2026.12.2-gpu`):
+
+| Model | ROC-AUC | Brier Score | Notes |
+|---|---|---|---|
+| **Logistic Regression** (Linear Baseline) | `0.9483` | `0.0883` | `scikit-learn` baseline on standardized 17 features |
+| **HistGradientBoostingClassifier** (Tree Ceiling) | `0.9569` | `0.0815` | Non-linear tree ensemble reference |
+| **PyTorch `SpoilageRiskMLP` (T4 GPU)** | **`0.9566`** | **`0.0815`** | **Deployed in-browser (~15 kB JSON weights, zero runtime latency)** |
+
+Detailed deployed `SpoilageRiskMLP` metrics:
 
 | Metric | Value | Interpretation |
 |---|---|---|
-| **ROC-AUC** | **0.9575** | Strong rank separation between timely collections and uncollected expiries |
-| **PR-AUC** | **0.9362** | High precision across urgent positive batches |
-| **Accuracy** | **88.72%** (`0.8872`) | Threshold `p ≥ 0.5` classification accuracy |
-| **Precision / Recall** | **86.80% / 82.57%** | `tp=559, fp=85, tn=1038, fn=118` |
-| **F1 Score** | **0.8463** | Balanced urgency detection |
-| **Brier Score** | **0.0788** | Low mean-squared probability calibration error |
+| **ROC-AUC** | **0.9566** | Matches boosted tree accuracy with fast in-browser inference |
+| **PR-AUC** | **0.9391** | High precision across urgent positive batches |
+| **Accuracy** | **88.61%** (`0.8861`) | Threshold `p ≥ 0.5` classification accuracy |
+| **Precision / Recall** | **87.53% / 82.56%** | `tp=1207, fp=172, tn=2116, fn=255` |
+| **F1 Score** | **0.8497** | Balanced urgency detection |
+| **Brier Score** | **0.0815** | Low mean-squared probability calibration error |
 
-### 4.3 Reproducing & Upgrading on Google Colab GPU
-1. Upload `ml/train_spoilage_risk_colab.ipynb` to Google Colab and select **Runtime → Change runtime type → T4 GPU**.
-2. Run all cells to generate `bangalore_redistribution_25k.csv`, benchmark Logistic Regression and `HistGradientBoostingClassifier` baselines, train the PyTorch GPU `SpoilageRiskMLP` with `CosineAnnealingLR`, and plot ROC, Precision-Recall, and Calibration curves.
-3. Replace `frontend/src/lib/models/spoilageRiskWeights.json` with the downloaded artifact.
+![Spoilage Model Diagnostics](./figures/spoilage_model_diagnostics.png)
+
+### 4.3 Reproducing on Google Colab GPU
+1. Upload `ml/train_spoilage_risk_colab.ipynb` to Google Colab (or run via `colab-cli`) on a **T4 GPU** runtime.
+2. Execute all cells to generate `bangalore_redistribution_25k.csv`, benchmark Logistic Regression and `HistGradientBoostingClassifier`, train the PyTorch GPU `SpoilageRiskMLP`, save `spoilage_model_diagnostics.png`, and export `spoilageRiskWeights.json`.
 
 ---
 
@@ -84,7 +93,7 @@ All metrics below were measured directly on the unseen held-out test partition a
 
 ## 6. Ethical Compliance, Limitations & Responsible AI
 1. **Strict Scope Boundaries:** Neither the Gemini intake assistant nor the MLP expiry predictor certifies microbiological safety. Hard threshold eligibility (`evaluatePreliminaryScreening`), human donor review, and courier physical sign-off always override probabilistic hints.
-2. **Dataset Transparency:** Both `PROJECT_PROPOSAL.md` and `TECHNICAL_REPORT.md` explicitly note that current training weights originate from domain-calibrated synthetic Bengaluru hub distributions (`12,000` local / `25,000` Colab) rather than private municipal inspection logs. Live production deployment allows logging anonymized outcome rows (`delivered` vs `expired`) to fine-tune calibration on real partner operations.
+2. **Dataset Transparency:** Both `PROJECT_PROPOSAL.md` and `TECHNICAL_REPORT.md` explicitly note that current training weights originate from domain-calibrated synthetic Bengaluru hub distributions (`25,000` Colab T4 GPU run / `12,000` local baseline) rather than private municipal inspection logs. Live production deployment allows logging anonymized outcome rows (`delivered` vs `expired`) to fine-tune calibration on real partner operations.
 3. **Privacy & Security:** Personal coordinates, contacts, and roles are guarded by Postgres RLS and server-side RPCs; image uploads are sized-capped and processed ephemerally without persisting tray photos in public storage buckets.
 
 ---
