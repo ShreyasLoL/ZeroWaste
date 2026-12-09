@@ -65,11 +65,11 @@ const HERO_HEADLINE = 'Surplus has somewhere to go.';
 const BEAT_ONE_START_MS = 60;
 const BEAT_ONE_STEP_MS = 74;
 const QUESTION_SHOW_MS = 575;
-const QUESTION_HIDE_MS = 880;
-const DOT_SHOW_MS = [915, 1010, 1105] as const;
-const DOTS_CLEAR_MS = 1275;
-const BEAT_TWO_START_MS = 1320;
-const BEAT_TWO_STEP_MS = 56;
+const QUESTION_HIDE_MS = 1020;
+const DOT_SHOW_MS = [1060, 1185, 1310] as const;
+const DOTS_CLEAR_MS = 1580;
+const BEAT_TWO_START_MS = 1630;
+const BEAT_TWO_STEP_MS = 52;
 const CHAR_REVEAL_MS = 165;
 
 const HERO_WORDS = (() => {
@@ -443,7 +443,7 @@ export function LandingPage() {
     const fallbackTimer = window.setTimeout(() => {
       paragraphRevealedRef.current = true;
       setShowParagraph(true);
-    }, 2480);
+    }, 2680);
     return () => window.clearTimeout(fallbackTimer);
   }, [showParagraph, prefersReducedMotion]);
 
