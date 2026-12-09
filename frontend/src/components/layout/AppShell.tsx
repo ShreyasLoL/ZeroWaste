@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Popover } from '@base-ui/react/popover';
 import { clsx } from 'clsx';
-import { Bell, Building2, Check, LogIn, LogOut, Menu, RotateCcw, X } from 'lucide-react';
+import { Bell, Building2, Check, ChevronDown, LogIn, LogOut, Menu, RotateCcw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
 import { formatDateTime } from '@/lib/format';
@@ -177,11 +177,6 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
 
           <div className="flex items-center gap-2 sm:gap-2.5">
             <ThemeSoundControls />
-            {isDemo && (
-              <Badge tone="review" className="hidden md:inline-flex">
-                Demo mode
-              </Badge>
-            )}
 
             {/* Demo switcher (only in demo mode) or fixed signed-in organization label */}
             {(workspaceRole === 'donor' || workspaceRole === 'ngo') &&
@@ -294,15 +289,41 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
             {/* Account / demo controls */}
             {isDemo ? (
               <div className="hidden sm:flex items-center gap-1.5">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setConfirmResetOpen(true)}
-                  title="Reset demo sample data"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Reset</span>
-                </Button>
+                <Popover.Root>
+                  <Popover.Trigger
+                    aria-label="Demo session options"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-[var(--zw-radius-control)] border border-[var(--zw-review-border)] bg-[var(--zw-review-bg)]/60 px-2.5 text-[12.5px] font-medium text-[var(--zw-review-fg)] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-[var(--zw-review-bg)] active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--zw-oxblood)]"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--zw-review-fg)]" aria-hidden="true" />
+                    <span>Demo</span>
+                    <ChevronDown className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
+                  </Popover.Trigger>
+                  <Popover.Portal>
+                    <Popover.Positioner sideOffset={8} align="end" className="z-50">
+                      <Popover.Popup className="w-52 rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)] p-1.5 shadow-[var(--zw-shadow-popover)] outline-none">
+                        <div className="mb-1 border-b border-[var(--zw-border)] px-2.5 py-1.5 text-[11.5px] text-[var(--zw-ink-muted)]">
+                          Local demo session
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmResetOpen(true)}
+                          className="flex w-full items-center gap-2 rounded-[var(--zw-radius-control)] px-2.5 py-2 text-left text-[13px] font-medium text-[var(--zw-ink)] transition-colors hover:bg-[var(--zw-canvas)] cursor-pointer"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5 text-[var(--zw-ink-muted)]" aria-hidden="true" />
+                          Reset sample data
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleExitSession}
+                          className="flex w-full items-center gap-2 rounded-[var(--zw-radius-control)] px-2.5 py-2 text-left text-[13px] font-medium text-[var(--zw-ink)] transition-colors hover:bg-[var(--zw-canvas)] cursor-pointer"
+                        >
+                          <LogOut className="h-3.5 w-3.5 text-[var(--zw-ink-muted)]" aria-hidden="true" />
+                          Exit demo
+                        </button>
+                      </Popover.Popup>
+                    </Popover.Positioner>
+                  </Popover.Portal>
+                </Popover.Root>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -310,10 +331,6 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
                 >
                   <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Sign in</span>
-                </Button>
-                <Button variant="ghost" size="sm" onClick={handleExitSession}>
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Exit demo</span>
                 </Button>
               </div>
             ) : profile ? (
