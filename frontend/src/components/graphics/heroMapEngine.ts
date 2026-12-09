@@ -2665,6 +2665,40 @@ export class HeroMapEngine {
 
     // 4. Depth-interleaved 3D Architectural Maquette & Detailed ZeroWaste Van
     if (isIntro && intro) {
+      // Subtle peripheral night-mode vignette focused on Central Bistro, lifting seamlessly as camera zooms out
+      if (this.theme === 'dark') {
+        const vignetteAlpha = smoothstep(0.12, 0.72, camWeight) * intro.mapOpacity;
+        if (vignetteAlpha > 0.01) {
+          const heroBistro = this.maquetteBuildings.find((b) => b.isHeroBistro);
+          if (heroBistro) {
+            const wCx =
+              heroBistro.corners.reduce((s, c) => s + c.x, 0) / heroBistro.corners.length;
+            const wCy =
+              heroBistro.corners.reduce((s, c) => s + c.y, 0) / heroBistro.corners.length;
+            const centerScr = this.project3D(wCx, wCy, 0, cam);
+            const innerRadius = Math.max(70, 96 * cam.zoom);
+            const outerRadius = Math.max(this.width, this.height) * 0.64;
+
+            ctx.save();
+            ctx.globalAlpha *= vignetteAlpha;
+            const vigGrad = ctx.createRadialGradient(
+              centerScr.x,
+              centerScr.y,
+              innerRadius,
+              centerScr.x,
+              centerScr.y,
+              outerRadius,
+            );
+            vigGrad.addColorStop(0, 'rgba(14, 10, 11, 0)');
+            vigGrad.addColorStop(0.52, 'rgba(14, 10, 11, 0.34)');
+            vigGrad.addColorStop(1, 'rgba(14, 10, 11, 0.62)');
+            ctx.fillStyle = vigGrad;
+            ctx.fillRect(0, 0, this.width, this.height);
+            ctx.restore();
+          }
+        }
+      }
+
       const buildingAlpha = smoothstep(0.06, 0.50, camWeight);
       const extrudeScale = smoothstep(0.10, 0.85, camWeight);
       const vanAlpha = intro.vanVisible ? smoothstep(0.18, 0.62, camWeight) : 0;
