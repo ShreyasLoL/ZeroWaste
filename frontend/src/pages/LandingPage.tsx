@@ -228,12 +228,6 @@ export function LandingPage() {
                   </button>
                 </div>
               </div>
-
-              <div className="zw-hero-deco pt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--zw-border)]/80 text-[13px] text-[var(--zw-ink-muted)]">
-                <span>Multi-recipient allocations</span>
-                <span>Explicit allergen &amp; holding disclosures</span>
-                <span>Auditable pickup handoffs</span>
-              </div>
             </div>
 
             {/* Mobile framed map view (mounted only below md) */}
