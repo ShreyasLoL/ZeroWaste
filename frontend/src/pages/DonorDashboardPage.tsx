@@ -29,7 +29,6 @@ import { ScreeningPanel } from '@/features/donations/ScreeningPanel';
 import { CollectionVerificationDialog } from '@/features/pickups/CollectionVerificationDialog';
 import { useLiveExpiryMonitor } from '@/hooks/useLiveClock';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
-import { playSoundCue } from '@/lib/soundEngine';
 import {
   ALLERGEN_LABELS,
   CATEGORY_LABELS,
@@ -100,7 +99,6 @@ export function DonorDashboardPage() {
 
   const tab = searchParams.get('tab') ?? 'active';
   const setTab = (next: string) => {
-    playSoundCue('tap');
     const p = new URLSearchParams(searchParams);
     p.set('tab', next);
     setSearchParams(p, { replace: true });
@@ -222,7 +220,7 @@ export function DonorDashboardPage() {
     <AppShell workspaceRole="donor">
       <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         {isDemo && (
-          <DemoBanner contextLabel="Demo workspace: listings and safety checks are running on local sample records in your browser." />
+          <DemoBanner contextLabel="Listings and safety checks are running on local sample records in your browser." />
         )}
 
         {/* Header & Primary Action */}
@@ -425,12 +423,29 @@ export function DonorDashboardPage() {
             {filteredDonations.length === 0 ? (
               <EmptyState
                 title="No listings in this view"
-                description="Create a new surplus food donation or switch tabs to inspect earlier listings."
+                description={
+                  searchQuery.trim()
+                    ? 'No surplus listings match your current search query.'
+                    : 'Create a new surplus food donation or switch tabs to inspect earlier listings.'
+                }
                 action={
-                  <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    Create donation
-                  </Button>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {searchQuery.trim() && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setSearchQuery('');
+                        }}
+                      >
+                        Clear search
+                      </Button>
+                    )}
+                    <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      Create donation
+                    </Button>
+                  </div>
                 }
               />
             ) : (
@@ -455,10 +470,10 @@ export function DonorDashboardPage() {
                         }
                       }}
                       className={clsx(
-                        'w-full text-left rounded-[var(--zw-radius-card)] border p-4 transition-[background-color,border-color] duration-150 cursor-pointer',
+                        'w-full text-left rounded-[var(--zw-radius-card)] border p-4 transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.992] cursor-pointer',
                         selected
                           ? 'border-[var(--zw-oxblood)] bg-[var(--zw-surface)] ring-1 ring-[var(--zw-oxblood)]/25'
-                          : 'border-[var(--zw-border)] bg-[var(--zw-surface)]/80 hover:bg-[var(--zw-surface)]',
+                          : 'border-[var(--zw-border)] bg-[var(--zw-surface)]/80 hover:border-[var(--zw-border-strong)] hover:bg-[var(--zw-surface)]',
                       )}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -598,7 +613,6 @@ export function DonorDashboardPage() {
                               'Physical core temperature verified; cleared for NGO feed.',
                           });
                           setReviewNotes('');
-                          playSoundCue('success');
                           toast.success('Listing cleared to NGO discovery feed.');
                         }}
                       >
@@ -618,7 +632,6 @@ export function DonorDashboardPage() {
                               'Withheld after manual temperature check.',
                           });
                           setReviewNotes('');
-                          playSoundCue('alert');
                           toast.info('Listing marked ineligible.');
                         }}
                       >
@@ -850,7 +863,6 @@ export function DonorDashboardPage() {
               onClick={async () => {
                 if (!cancelTarget) return;
                 await cancelDonation(cancelTarget.id, cancelReason);
-                playSoundCue('alert');
                 toast.info(`Cancelled "${cancelTarget.title}".`);
                 setCancelTarget(null);
                 setCancelReason('');
