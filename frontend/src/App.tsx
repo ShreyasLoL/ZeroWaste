@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { RequireRole, RoleRedirect } from '@/components/layout/RouteGuard';
 import { SiteFooter } from '@/components/layout/SiteFooter';
@@ -57,6 +57,20 @@ function NotFoundPage() {
   );
 }
 
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) return;
+    if (typeof window === 'undefined' || /jsdom/i.test(window.navigator?.userAgent ?? '')) {
+      return;
+    }
+    window.scrollTo(0, 0);
+  }, [pathname, hash]);
+
+  return null;
+}
+
 export function App() {
   useEffect(() => {
     void usePlatformStore.getState().initSupabase();
@@ -64,6 +78,7 @@ export function App() {
 
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <Toaster
         position="bottom-right"
         richColors
