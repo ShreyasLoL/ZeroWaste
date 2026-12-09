@@ -3,8 +3,13 @@ import { clsx } from 'clsx';
 import { ArrowLeft, ArrowRight, Check, ImagePlus, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
-import { analyzeSurplusIntake } from '@/lib/aiIntakeAssistant';
 import {
+  analyzeSurplusIntake,
+  extractSurplusFromTextLocal,
+  type AiIntakeResult,
+} from '@/lib/aiIntakeAssistant';
+import {
+  DISH_CATALOG,
   preloadFoodVisionModel,
   type FoodVisionPrediction,
 } from '@/lib/foodVisionModel';
@@ -41,6 +46,22 @@ interface CreateDonationDialogProps {
 const ALLERGENS = Object.keys(ALLERGEN_LABELS) as Allergen[];
 const DIETARY_TAGS = Object.keys(DIETARY_LABELS) as DietaryTag[];
 
+function formatDraftKitchenNote(result: AiIntakeResult): string {
+  const dishOrTitle = result.visionPrediction?.dishLabel ?? result.title;
+  const storagePhrase =
+    result.storageCondition === 'hot_held_above_60c'
+      ? 'kept hot'
+      : result.storageCondition === 'refrigerated_below_5c'
+        ? 'chilled'
+        : result.storageCondition === 'frozen_below_minus18c'
+          ? 'frozen'
+          : 'ambient dry';
+  const minsAgo = Math.max(5, Math.round(result.preparedHoursAgo * 60));
+  const allergenClause =
+    result.allergens.length > 0 ? `, contains ${result.allergens.join(', ')}` : '';
+  return `${dishOrTitle}, ${result.quantityValue} ${result.quantityUnit} (${result.totalServings} servings), ${storagePhrase}, prepared ${minsAgo} mins ago${allergenClause}`;
+}
+
 export function CreateDonationDialog({
   open,
   onOpenChange,
@@ -64,6 +85,8 @@ export function CreateDonationDialog({
   const [aiImageName, setAiImageName] = useState<string | null>(null);
   const [aiImageData, setAiImageData] = useState<{ base64: string; mimeType: string } | null>(null);
   const [aiRunning, setAiRunning] = useState(false);
+  const [pendingAiResult, setPendingAiResult] = useState<AiIntakeResult | null>(null);
+  const [aiApplied, setAiApplied] = useState(false);
   const [aiFeedback, setAiFeedback] = useState<{
     engine: string;
     visualFreshnessNote: string | null;
@@ -124,6 +147,8 @@ export function CreateDonationDialog({
     setAiImageName(null);
     setAiImageData(null);
     setAiRunning(false);
+    setPendingAiResult(null);
+    setAiApplied(false);
     setAiFeedback(null);
   }, [donor.addressLabel]);
 
@@ -288,6 +313,13 @@ export function CreateDonationDialog({
     reader.readAsDataURL(file);
   };
 
+  const buildEngineLabel = (result: AiIntakeResult) =>
+    result.engine === 'gemini-2.5-flash'
+      ? 'Gemini 2.5 Flash (Vision + NLP)'
+      : result.engine === 'on-device-vision-cnn'
+        ? `On-Device Vision CNN (${result.visionPrediction?.gpuTrainedOn ?? 'Colab GPU'})`
+        : 'Local Kitchen NLP Extractor';
+
   const handleAiExtract = async () => {
     if (!aiNote.trim() && !aiImageData) {
       toast.error('Describe the food batch or attach a photo first.');
@@ -300,42 +332,109 @@ export function CreateDonationDialog({
         imageBase64: aiImageData?.base64,
         imageMimeType: aiImageData?.mimeType,
       });
-      setTitle(result.title);
-      setCategory(result.category);
-      setQuantityValue(String(result.quantityValue));
-      setQuantityUnit(result.quantityUnit);
-      setTotalServings(String(result.totalServings));
-      setStorageCondition(result.storageCondition);
-      setPreparedAt(
-        toDatetimeLocalValue(
-          new Date(Date.now() - result.preparedHoursAgo * 3_600_000).toISOString(),
-        ),
-      );
-      setAllergens(result.allergens);
-      setDietaryTags(result.dietaryTags);
-      setHandlingNotes(result.handlingNotes);
-      setFieldErrors({});
+      if (!aiNote.trim()) {
+        setAiNote(formatDraftKitchenNote(result));
+      }
+      setPendingAiResult(result);
+      setAiApplied(false);
       setAiFeedback({
-        engine:
-          result.engine === 'gemini-2.5-flash'
-            ? 'Gemini 2.5 Flash (Vision + NLP)'
-            : result.engine === 'on-device-vision-cnn'
-              ? `On-Device Vision CNN (${result.visionPrediction?.gpuTrainedOn ?? 'Colab GPU'})`
-              : 'Local Kitchen NLP Extractor',
+        engine: buildEngineLabel(result),
         visualFreshnessNote: result.visualFreshnessNote,
         visionPrediction: result.visionPrediction,
         warnings: result.warnings,
         disclaimer: result.disclaimer,
       });
       playSoundCue('step');
-      toast.success('AI extracted donation details', {
-        description: 'Review quantity, storage, and allergens before submitting.',
-      });
+      toast.info('Food identified — review the note and click Confirm & auto-fill');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to analyze note.');
     } finally {
       setAiRunning(false);
     }
+  };
+
+  const handleSelectAlternateDish = (dishKey: string) => {
+    if (!pendingAiResult?.visionPrediction) return;
+    const entry = DISH_CATALOG.find((d) => d.key === dishKey);
+    if (!entry) return;
+    const matchedScore =
+      pendingAiResult.visionPrediction.topDishes.find((d) => d.key === dishKey)?.confidencePct ??
+      pendingAiResult.visionPrediction.dishConfidencePct;
+    const updatedVision: FoodVisionPrediction = {
+      ...pendingAiResult.visionPrediction,
+      predictedDishKey: entry.key,
+      dishLabel: entry.label,
+      dishConfidencePct: matchedScore,
+      predictedCategory: entry.category,
+      categoryLabel: CATEGORY_LABELS[entry.category],
+      suggestedStorage: entry.storage,
+      suggestedAllergens: entry.allergens.slice(),
+      suggestedDietaryTags: entry.dietaryTags.slice(),
+    };
+    const updatedResult: AiIntakeResult = {
+      ...pendingAiResult,
+      title: `${entry.label} batch`,
+      category: entry.category,
+      storageCondition: entry.storage,
+      allergens: entry.allergens.slice(),
+      dietaryTags: entry.dietaryTags.slice(),
+      visionPrediction: updatedVision,
+    };
+    setPendingAiResult(updatedResult);
+    setAiNote(formatDraftKitchenNote(updatedResult));
+    setAiApplied(false);
+    setAiFeedback((prev) => (prev ? { ...prev, visionPrediction: updatedVision } : prev));
+    playSoundCue('step');
+  };
+
+  const handleConfirmAiFill = () => {
+    if (!pendingAiResult) return;
+    const rawNote = aiNote.trim();
+    const edited = rawNote ? extractSurplusFromTextLocal(rawNote, false) : null;
+    const draftDishMatch = rawNote.match(
+      /^([^,]{3,80}),\s*\d+(?:\.\d+)?\s*(?:kg|kilograms?|trays?|boxes?|box|portions?|servings?|plates?|packs?)\b/i,
+    );
+    const finalTitle = draftDishMatch?.[1]?.trim() || edited?.title || pendingAiResult.title;
+
+    const dishChangedFromPrediction =
+      Boolean(pendingAiResult.visionPrediction) &&
+      finalTitle.toLowerCase() !== pendingAiResult.visionPrediction!.dishLabel.toLowerCase();
+    const finalCategory =
+      dishChangedFromPrediction && edited && edited.category !== 'cooked_meals'
+        ? edited.category
+        : pendingAiResult.category;
+
+    const hasMeatInNote = /\b(chicken|mutton|lamb|fish|meat|prawn|shrimp|beef|pork|egg|eggs)\b/i.test(
+      rawNote,
+    );
+    const rawDietary = Array.from(
+      new Set([...(pendingAiResult.dietaryTags ?? []), ...(edited?.dietaryTags ?? [])]),
+    );
+    const finalDietary = hasMeatInNote
+      ? rawDietary.filter((t) => t !== 'vegetarian' && t !== 'vegan')
+      : rawDietary;
+
+    const finalAllergens = Array.from(
+      new Set([...(edited?.allergens ?? []), ...pendingAiResult.allergens]),
+    );
+
+    setTitle(finalTitle);
+    setCategory(finalCategory);
+    setQuantityValue(String(edited?.quantityValue ?? pendingAiResult.quantityValue));
+    setQuantityUnit(edited?.quantityUnit ?? pendingAiResult.quantityUnit);
+    setTotalServings(String(edited?.totalServings ?? pendingAiResult.totalServings));
+    setStorageCondition(edited?.storageCondition ?? pendingAiResult.storageCondition);
+    const hrs = edited?.preparedHoursAgo ?? pendingAiResult.preparedHoursAgo;
+    setPreparedAt(toDatetimeLocalValue(new Date(Date.now() - hrs * 3_600_000).toISOString()));
+    setAllergens(finalAllergens);
+    setDietaryTags(finalDietary);
+    setHandlingNotes(edited?.handlingNotes ?? pendingAiResult.handlingNotes);
+    setFieldErrors({});
+    setAiApplied(true);
+    playSoundCue('success');
+    toast.success('Auto-filled form from confirmed identification', {
+      description: 'Verify holding temperature, servings, and allergens before publishing.',
+    });
   };
 
   return (
@@ -398,7 +497,10 @@ export function CreateDonationDialog({
                 id="ai-intake-note"
                 rows={2}
                 value={aiNote}
-                onChange={(e) => setAiNote(e.target.value)}
+                onChange={(e) => {
+                  setAiNote(e.target.value);
+                  if (aiApplied) setAiApplied(false);
+                }}
                 placeholder="e.g. ~15 kg paneer biryani and 50 rotis from lunch buffet, kept warm since 45 mins ago…"
                 className="w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[13px] text-[var(--zw-ink)]"
               />
@@ -456,24 +558,24 @@ export function CreateDonationDialog({
                   disabled={!aiNote.trim() && !aiImageData}
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  {aiRunning ? 'Analyzing…' : 'Extract details'}
+                  {aiRunning ? 'Analyzing…' : 'Identify & draft'}
                 </Button>
               </div>
 
               {aiFeedback && (
-                <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)]/90 px-3 py-2 text-[11.5px] space-y-1">
+                <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)]/90 px-3 py-2.5 text-[11.5px] space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-[var(--zw-ink)]">
-                      Filled via {aiFeedback.engine}
+                      Identified via {aiFeedback.engine}
                     </span>
                     <span className="text-[var(--zw-ink-muted)]">
                       {aiFeedback.visionPrediction
-                        ? `${aiFeedback.visionPrediction.inferenceMs} ms on-device · Human review required`
-                        : 'Human verification required'}
+                        ? `${aiFeedback.visionPrediction.inferenceMs} ms on-device · Confirm below`
+                        : 'Confirm below to fill form'}
                     </span>
                   </div>
                   {aiFeedback.visionPrediction && (
-                    <div className="space-y-1.5 pt-1">
+                    <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone="oxblood">
                           {aiFeedback.visionPrediction.dishLabel} · {aiFeedback.visionPrediction.dishConfidencePct}%
@@ -498,13 +600,21 @@ export function CreateDonationDialog({
                         </Badge>
                       </div>
                       {aiFeedback.visionPrediction.topDishes.length > 1 && (
-                        <p className="text-[11px] text-[var(--zw-ink-muted)]">
-                          Top matches:{' '}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--zw-ink-muted)]">
+                          <span>Switch match:</span>
                           {aiFeedback.visionPrediction.topDishes
-                            .slice(1)
-                            .map((d) => `${d.label} (${d.confidencePct}%)`)
-                            .join(' · ')}
-                        </p>
+                            .filter((d) => d.key !== aiFeedback.visionPrediction?.predictedDishKey)
+                            .map((d) => (
+                              <button
+                                key={d.key}
+                                type="button"
+                                onClick={() => handleSelectAlternateDish(d.key)}
+                                className="rounded-full border border-[var(--zw-border-strong)] bg-[var(--zw-canvas)] px-2 py-0.5 text-[11px] text-[var(--zw-ink)] hover:border-[var(--zw-oxblood)] hover:text-[var(--zw-oxblood)] cursor-pointer transition-colors"
+                              >
+                                {d.label} ({d.confidencePct}%)
+                              </button>
+                            ))}
+                        </div>
                       )}
                     </div>
                   )}
@@ -516,6 +626,47 @@ export function CreateDonationDialog({
                       {w}
                     </p>
                   ))}
+
+                  {pendingAiResult && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--zw-border)] pt-2">
+                      {aiApplied ? (
+                        <span className="inline-flex items-center gap-1.5 font-medium text-[var(--zw-success-fg)]">
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          Applied to form — edit the draft note above anytime to re-apply.
+                        </span>
+                      ) : (
+                        <>
+                          <span className="text-[var(--zw-ink-muted)]">
+                            Edit the draft note above if needed, then confirm to fill the form.
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setPendingAiResult(null);
+                                setAiFeedback(null);
+                                setAiApplied(false);
+                              }}
+                            >
+                              Dismiss
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="primary"
+                              onClick={handleConfirmAiFill}
+                            >
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              Confirm &amp; auto-fill
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
                   <p className="text-[var(--zw-ink-muted)]">{aiFeedback.disclaimer}</p>
                 </div>
               )}
