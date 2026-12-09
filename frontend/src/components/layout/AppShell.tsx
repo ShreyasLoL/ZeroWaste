@@ -113,12 +113,6 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
               label: 'How it works',
               isActive: (p) => p === '/intelligence',
             },
-            {
-              id: 'network-lab',
-              to: '/network-lab',
-              label: 'Network simulator',
-              isActive: (p) => p === '/network-lab',
-            },
           ];
 
   const donors = organizations.filter((o) => o.role === 'donor');

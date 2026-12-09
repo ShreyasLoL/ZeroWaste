@@ -66,9 +66,6 @@ export function SiteFooter({
                 <Link to="/intelligence" className="transition-colors duration-150 hover:text-[var(--zw-ink)]">
                   How it works
                 </Link>
-                <Link to="/network-lab" className="transition-colors duration-150 hover:text-[var(--zw-ink)]">
-                  Network lab
-                </Link>
               </>
             ) : (
               <>
@@ -77,9 +74,6 @@ export function SiteFooter({
                 </Link>
                 <Link to="/intelligence" className="transition-colors duration-150 hover:text-[var(--zw-ink)]">
                   How it works
-                </Link>
-                <Link to="/network-lab" className="transition-colors duration-150 hover:text-[var(--zw-ink)]">
-                  Network lab
                 </Link>
               </>
             )}

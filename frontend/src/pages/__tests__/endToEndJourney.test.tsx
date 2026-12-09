@@ -14,7 +14,6 @@ import { LandingPage } from '@/pages/LandingPage';
 import { DonorDashboardPage } from '@/pages/DonorDashboardPage';
 import { NgoDashboardPage } from '@/pages/NgoDashboardPage';
 import { IntelligencePage } from '@/pages/IntelligencePage';
-import { NetworkLabPage } from '@/pages/NetworkLabPage';
 
 // Mock ResizeObserver & IntersectionObserver & matchMedia for jsdom
 class MockObserver {
@@ -88,7 +87,6 @@ function renderAt(initialRoute: string) {
           }
         />
         <Route path="/intelligence" element={<IntelligencePage />} />
-        <Route path="/network-lab" element={<NetworkLabPage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -182,18 +180,6 @@ describe('ZeroWaste rendered UI integration', () => {
     expect(
       screen.queryByRole('combobox', { name: /active donor organization/i }),
     ).not.toBeInTheDocument();
-  });
-
-  it('renders the Network Lab with reduced-motion static SVG fallback, Bangalore map, and optimizer benchmark panel', () => {
-    renderAt('/network-lab');
-    expect(screen.getByRole('heading', { name: /living redistribution network lab/i })).toBeInTheDocument();
-    expect(screen.getByText(/seed #4209/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /bengaluru geospatial network map/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /replay animation/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /scale benchmark: 100 to 100k donations/i })).toBeInTheDocument();
-    expect(screen.getAllByText(/greedy \(first-come\)/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/gale-shapley stable/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/min-cost max-flow/i).length).toBeGreaterThan(0);
   });
 
   it('executes donor creation, screening disclosure, NGO compatibility & over-allocation guard, and lifecycle progression', async () => {

@@ -17,9 +17,6 @@ const NgoDashboardPage = lazy(() =>
 const IntelligencePage = lazy(() =>
   import('@/pages/IntelligencePage').then((m) => ({ default: m.IntelligencePage })),
 );
-const NetworkLabPage = lazy(() =>
-  import('@/pages/NetworkLabPage').then((m) => ({ default: m.NetworkLabPage })),
-);
 
 function RouteLoadingFallback() {
   return (
@@ -100,7 +97,6 @@ export function App() {
             }
           />
           <Route path="/intelligence" element={<IntelligencePage />} />
-          <Route path="/network-lab" element={<NetworkLabPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>

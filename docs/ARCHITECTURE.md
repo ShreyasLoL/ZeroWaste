@@ -68,7 +68,7 @@ All business mutations and queries flow through `PlatformServiceContract` (`fron
 - **Role-Scoped Navigation (`components/layout/AppShell.tsx`):**
   - **Donor navigation:** `Post food` (`/donor?new=1`), `My listings` (`/donor?tab=active`), `Impact` (`/donor?tab=impact`).
   - **NGO navigation:** `Find food` (`/ngo?tab=feed`), `My pickups` (`/ngo?tab=pickups`), `History` (`/ngo?tab=history`).
-  - `/intelligence` and `/network-lab` are linked via `How it works` and `Network lab` in the workspace footer rather than the primary nav.
+  - `/intelligence` is linked via `How it works` in the workspace footer rather than the primary nav.
   - Signed-in accounts show a fixed organization badge with no switcher; the organization `<select>` switcher renders only when `profile.isDemo === true`, alongside a `Demo mode` badge.
 - **Demo Mode (`LandingPage.tsx`):** Visitors without accounts can click `"Try as restaurant"` or `"Try as NGO"`, calling `enterDemoRole(role)` to inspect `/donor` or `/ngo` against seeded local data.
 - **4-Stage Display Mapping (`lib/lifecycle.ts`, `Badge.tsx`, `LifecycleTimeline.tsx`):**
@@ -85,11 +85,10 @@ All business mutations and queries flow through `PlatformServiceContract` (`fron
   - `LocationPicker` provides a click/drag OpenStreetMap pin selector and geolocation helper with graceful error handling.
   - `DonationMapView` in `NgoDashboardPage.tsx` renders an accessible List / Map toggle inside the `Find food` workspace, fixed-height map container (preventing layout shift), urgency-coded donor pins (`< 2h` error, `2–4h` review, `> 4h` oxblood), Forest Green NGO marker, shared selection state with the compatibility/reserve inspector, keyboard-reachable pin selector pills, and `animate: false` viewport updates respecting `prefers-reduced-motion`.
   - **`HeroMapRedistribution` (`components/graphics/HeroMapRedistribution.tsx`):** Custom 3D-to-2D architectural parchment street-map narrative shown on `LandingPage`.
-  - **`BangaloreHeroMap` (`components/map/BangaloreHeroMap.tsx` & `BangaloreHeroMapInner.tsx`):** Lazy-loaded MapLibre GL + OpenFreeMap keyless vector styles (`positron` / `dark`) map hosted inside `NetworkLabPage` (`#bangalore-map`), locked to Bengaluru clusters (`BANGALORE_BOUNDS`), animating spatial k-NN pruning (`k = 6`), algorithm selection (`Greedy`, `Gale-Shapley Stable`, `Min-Cost Max-Flow`), and simultaneous fleet delivery across 60 Bengaluru donors and 40 partner NGOs with a static SVG fallback when WebGL is unavailable.
 
 ---
 
-## 6. PostGIS Spatial Scaling, Allocation Optimizer & Web Worker Benchmark
+## 6. PostGIS Spatial Scaling & Allocation Optimizer
 
 - **PostGIS & Bengaluru Seed (`supabase/migrations/20261210000003_bangalore_postgis_scale.sql`):**
   - Enables the `postgis` extension in the `extensions` schema, adds `public.organizations.location extensions.geography(Point, 4326)` synced from `lat`/`lng` via trigger `trg_sync_organization_location`, indexes `location` with a GiST index (`idx_organizations_location_gist`), exposes spatial k-NN lookup RPC `public.find_nearest_ngos(p_lat, p_lng, p_limit)`, and seeds 60 realistic Bengaluru donors and 40 partner NGOs clustered across city hubs.
@@ -97,4 +96,3 @@ All business mutations and queries flow through `PlatformServiceContract` (`fron
 - **Pure-TS Multi-Strategy Optimizer (`frontend/src/lib/optimizer.ts`):**
   - **Spatial Hash Grid k-NN Pruning (`pruneCandidatesKnn`):** Indexes NGOs in `0.025°` spatial cells and expands concentric rings per donation to retain only top-k feasible NGOs satisfying cold chain, accepted category, allergen exclusion, and Haversine transit-lead-time vs expiry constraints, weighted by distance (`0.45`), urgency (`0.35`), and diet fit (`0.20`).
   - **Solvers:** Compares **Greedy (First-Come)**, **Capacity-Aware Gale-Shapley Deferred Acceptance**, and **Piecewise-Convex Min-Cost Max-Flow** (Successive Shortest Augmenting Path with Johnson potentials + binary-heap Dijkstra and 2-tier fairness capacity penalties, using rolling urgency batches above 2,500 donations).
-- **Web Worker Benchmark (`frontend/src/workers/optimizerBenchmark.worker.ts` & `OptimizerBenchmarkPanel.tsx`):** Offloads 100-to-100,000 donation scale sweeps off the main UI thread in `NetworkLabPage`, charting solve runtime (log ms), servings rescued vs expired, average distance, and Gini fairness per strategy.
