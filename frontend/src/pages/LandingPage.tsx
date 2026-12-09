@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import NumberFlow from '@number-flow/react';
 import {
@@ -7,6 +7,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { HeroMapRedistribution } from '@/components/graphics/HeroMapRedistribution';
+import type { DispatchStateSnapshot } from '@/components/graphics/heroMapEngine';
 import { AuthDialog } from '@/components/layout/AuthDialog';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
@@ -59,6 +60,31 @@ const STORAGE_WINDOWS = [
   },
 ] as const;
 
+const HERO_HEADLINE = 'Surplus has somewhere to go.';
+
+const HERO_WORDS = (() => {
+  const words = HERO_HEADLINE.split(' ');
+  let elapsedMs = 0;
+  return words.map((word, wordIdx) => {
+    const chars = Array.from(word).map((ch) => {
+      const delayMs = elapsedMs;
+      elapsedMs += 34;
+      return { ch, delayMs };
+    });
+    if (wordIdx === 1) {
+      // Subtle breath right after "Surplus has"
+      elapsedMs += 65;
+    } else if (wordIdx < words.length - 1) {
+      elapsedMs += 34;
+    }
+    return {
+      word,
+      chars,
+      hasSpace: wordIdx < words.length - 1,
+    };
+  });
+})();
+
 function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return true;
@@ -76,20 +102,84 @@ function useIsDesktop(): boolean {
   return isDesktop;
 }
 
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return reduced;
+}
+
 export function LandingPage() {
   useLiveExpiryMonitor();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const isDesktop = useIsDesktop();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [selectedRouteIndex, setSelectedRouteIndex] = useState<number | null>(null);
   const [replayNonce, setReplayNonce] = useState(0);
+
+  const [showParagraph, setShowParagraph] = useState(() => prefersReducedMotion);
+  const [showOptions, setShowOptions] = useState(() => prefersReducedMotion);
+  const paragraphRevealedRef = useRef(prefersReducedMotion);
 
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signup');
   const [authRole, setAuthRole] = useState<OrganizationRole>('donor');
 
+  const revealAllImmediately = useCallback(() => {
+    paragraphRevealedRef.current = true;
+    setShowParagraph(true);
+    setShowOptions(true);
+  }, []);
+
+  useEffect(() => {
+    if (prefersReducedMotion) {
+      revealAllImmediately();
+    }
+  }, [prefersReducedMotion, revealAllImmediately]);
+
+  // Fallback guarantee so paragraph reveals cleanly even when Canvas 2D is unavailable
+  useEffect(() => {
+    if (showParagraph || prefersReducedMotion) return;
+    const fallbackTimer = window.setTimeout(() => {
+      paragraphRevealedRef.current = true;
+      setShowParagraph(true);
+    }, 5100);
+    return () => window.clearTimeout(fallbackTimer);
+  }, [showParagraph, prefersReducedMotion]);
+
+  // Options appear slightly after paragraph so both are settled before vehicle reaches 70%
+  useEffect(() => {
+    if (!showParagraph || showOptions) return;
+    const optionsTimer = window.setTimeout(() => setShowOptions(true), 320);
+    return () => window.clearTimeout(optionsTimer);
+  }, [showParagraph, showOptions]);
+
+  const handleHeroDispatchChange = useCallback((snap: DispatchStateSnapshot) => {
+    if (paragraphRevealedRef.current) return;
+    if (
+      (snap.isIntroStory && snap.progress >= 0.34) ||
+      snap.storyAct === 'arrived_2d' ||
+      snap.storyAct === 'network_2d'
+    ) {
+      paragraphRevealedRef.current = true;
+      setShowParagraph(true);
+    }
+  }, []);
+
   const handleReplayStory = () => {
     playSoundCue('step');
+    revealAllImmediately();
     setSelectedRouteIndex(null);
     setReplayNonce((n) => n + 1);
   };
@@ -151,6 +241,7 @@ export function LandingPage() {
                 anchorMode="right"
                 selectedRouteIndex={selectedRouteIndex}
                 replayNonce={replayNonce}
+                onDispatchChange={handleHeroDispatchChange}
                 onSelectRoute={setSelectedRouteIndex}
                 className="h-full w-full"
               />
@@ -164,16 +255,53 @@ export function LandingPage() {
           />
 
           <div className="pointer-events-none relative z-10 mx-auto grid md:min-h-[620px] lg:min-h-[680px] max-w-[1440px] grid-cols-1 md:grid-cols-12 items-center px-4 pt-12 pb-8 sm:px-6 md:py-16 lg:px-10">
-            <div className="pointer-events-auto md:col-span-6 lg:col-span-5 space-y-6">
-              <h1 className="zw-hero-lead font-serif text-[clamp(42px,6.2vw,82px)] font-semibold leading-[1.04] tracking-[-0.028em] text-[var(--zw-ink)]">
-                Surplus has somewhere to go.
+            <div
+              onFocusCapture={revealAllImmediately}
+              className="pointer-events-auto md:col-span-6 lg:col-span-5 space-y-6"
+            >
+              <h1 className="font-serif text-[clamp(42px,6.2vw,82px)] font-semibold leading-[1.04] tracking-[-0.028em] text-[var(--zw-ink)]">
+                <span className="sr-only">{HERO_HEADLINE}</span>
+                <span aria-hidden="true">
+                  {HERO_WORDS.map((wordObj, wIdx) => (
+                    <span key={wIdx} className="inline-block whitespace-nowrap">
+                      {wordObj.chars.map((c, cIdx) => (
+                        <span
+                          key={cIdx}
+                          style={{ animationDelay: `${c.delayMs}ms` }}
+                          className="zw-hero-char"
+                        >
+                          {c.ch}
+                        </span>
+                      ))}
+                      {wIdx === HERO_WORDS.length - 1 && !prefersReducedMotion && (
+                        <span
+                          style={{
+                            animationDelay: `${wordObj.chars[wordObj.chars.length - 1]!.delayMs}ms`,
+                          }}
+                          className="zw-hero-caret ml-0.5 inline-block h-[0.82em] w-[2px] translate-y-[0.06em] rounded-full bg-[var(--zw-oxblood)] align-baseline"
+                        />
+                      )}
+                      {wordObj.hasSpace ? '\u00A0' : null}
+                    </span>
+                  ))}
+                </span>
               </h1>
 
-              <p className="zw-hero-support-1 max-w-[52ch] text-[17px] leading-[1.62] text-[var(--zw-ink-muted)]">
+              <p
+                className={`max-w-[52ch] text-[17px] leading-[1.62] text-[var(--zw-ink-muted)] transition-[opacity,transform] duration-[500ms] ease-[var(--ease-out)] ${
+                  showParagraph ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2.5'
+                }`}
+              >
                 ZeroWaste connects institutional kitchens, hostels, and event caterers with nearby NGOs through time-sensitive pickup coordination, preliminary screening rules, and transparent allocation matching.
               </p>
 
-              <div className="zw-hero-support-2 space-y-2.5 pt-2">
+              <div
+                className={`space-y-2.5 pt-2 transition-[opacity,transform] duration-[460ms] ease-[var(--ease-out)] ${
+                  showOptions
+                    ? 'opacity-100 translate-y-0 pointer-events-auto'
+                    : 'opacity-0 translate-y-2 pointer-events-none'
+                }`}
+              >
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
                     variant="primary"
@@ -237,6 +365,7 @@ export function LandingPage() {
                   anchorMode="center"
                   selectedRouteIndex={selectedRouteIndex}
                   replayNonce={replayNonce}
+                  onDispatchChange={handleHeroDispatchChange}
                   onSelectRoute={setSelectedRouteIndex}
                   className="h-[320px] w-full rounded-[var(--zw-radius-card)] border border-[var(--zw-border)]"
                 />
