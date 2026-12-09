@@ -1,3 +1,7 @@
+import {
+  classifyFoodImageFile,
+  type FoodVisionPrediction,
+} from '@/lib/foodVisionModel';
 import { isSupabaseConfigured, supabase } from '@/lib/supabaseClient';
 import type {
   Allergen,
@@ -25,8 +29,9 @@ export interface AiIntakeResult {
   dietaryTags: DietaryTag[];
   handlingNotes: string;
   visualFreshnessNote: string | null;
+  visionPrediction?: FoodVisionPrediction;
   confidence: number;
-  engine: 'gemini-2.5-flash' | 'local-nlp-fallback';
+  engine: 'gemini-2.5-flash' | 'on-device-vision-cnn' | 'local-nlp-fallback';
   warnings: string[];
   disclaimer: string;
 }
@@ -387,6 +392,53 @@ export async function analyzeSurplusIntake(input: AiIntakeRequest): Promise<AiIn
       }
     } catch {
       // Fall through cleanly to local NLP fallback
+    }
+  }
+
+  if (hasImage && input.imageBase64) {
+    try {
+      const visionPrediction = await classifyFoodImageFile(
+        input.imageBase64,
+        input.imageMimeType ?? 'image/jpeg',
+      );
+      const textParsed = extractSurplusFromTextLocal(note, false);
+      const hasStrongText = note.length >= 6;
+
+      return {
+        title: hasStrongText
+          ? textParsed.title
+          : `${visionPrediction.categoryLabel} tray batch`,
+        category: visionPrediction.predictedCategory,
+        quantityValue: hasStrongText ? textParsed.quantityValue : 10,
+        quantityUnit: hasStrongText
+          ? textParsed.quantityUnit
+          : visionPrediction.predictedCategory === 'bakery_pastry'
+            ? 'boxes'
+            : 'trays',
+        totalServings: hasStrongText ? textParsed.totalServings : 40,
+        storageCondition: hasStrongText
+          ? textParsed.storageCondition
+          : visionPrediction.suggestedStorage,
+        preparedHoursAgo: hasStrongText ? textParsed.preparedHoursAgo : 0.75,
+        allergens: Array.from(
+          new Set([...textParsed.allergens, ...visionPrediction.suggestedAllergens]),
+        ),
+        dietaryTags: textParsed.dietaryTags,
+        handlingNotes: hasStrongText
+          ? textParsed.handlingNotes
+          : 'Confirm visual condition, temperature, and container seal before pickup release.',
+        visualFreshnessNote: visionPrediction.visualFreshnessNote,
+        visionPrediction,
+        confidence: visionPrediction.confidencePct / 100,
+        engine: 'on-device-vision-cnn',
+        warnings:
+          visionPrediction.freshnessStatus === 'spoilage_concern'
+            ? ['Visual spoilage warning flagged by Vision CNN — inspect trays physically before posting.']
+            : [],
+        disclaimer: DEFAULT_DISCLAIMER,
+      };
+    } catch {
+      // Fall through cleanly if browser WASM is unavailable (e.g. headless jsdom)
     }
   }
 

@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/Badge';
 import { DemoBanner } from '@/components/ui/EmptyState';
 import { Panel } from '@/components/ui/Panel';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
+import { getFoodVisionMetadata } from '@/lib/foodVisionModel';
 import { computeRecommendationsForNgo } from '@/lib/matching';
 import {
   getSpoilageModelMetadata,
@@ -17,6 +18,7 @@ export function IntelligencePage() {
     organizations.find((o) => o.role === 'ngo')!;
   const ngoOrgs = organizations.filter((o) => o.role === 'ngo');
   const modelMeta = getSpoilageModelMetadata();
+  const visionMeta = getFoodVisionMetadata();
 
   const openDonations = donations.filter((d) =>
     ['available', 'matched', 'allocated'].includes(d.status),
@@ -144,6 +146,46 @@ export function IntelligencePage() {
               { label: 'Precision / Recall', value: `${(modelMeta.metrics.precision * 100).toFixed(0)}% / ${(modelMeta.metrics.recall * 100).toFixed(0)}%` },
               { label: 'F1 Score', value: modelMeta.metrics.f1.toFixed(4) },
               { label: 'Brier Calibration', value: modelMeta.metrics.brierScore.toFixed(4) },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)]/70 p-3"
+              >
+                <div className="text-[11.5px] text-[var(--zw-ink-muted)]">{stat.label}</div>
+                <div className="mt-1 font-serif text-[20px] font-semibold tabular-nums text-[var(--zw-ink)]">
+                  {stat.value}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        {/* Trained Food Vision CNN (MobileNetV3-Small, ONNX) */}
+        <Panel surface="paper" padding="lg" className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--zw-border)] pb-3">
+            <div>
+              <h2 className="font-serif text-[22px] font-semibold text-[var(--zw-ink)]">
+                On-Device Food Vision CNN ({visionMeta.backbone})
+              </h2>
+              <p className="text-[13px] text-[var(--zw-ink-muted)]">
+                Trained on {visionMeta.gpuName} ({visionMeta.datasets.categoryDataset} + {visionMeta.datasets.freshnessDataset}) · Exported {visionMeta.modelSizeMb} MB self-contained ONNX via{' '}
+                <code className="font-mono text-[12px]">ml/train_food_vision_a100.py</code>
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <Badge tone="oxblood">In-Browser WASM</Badge>
+              <Badge tone="success">Zero API Key Required</Badge>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {[
+              { label: 'Category Acc (Food-101)', value: `${(visionMeta.metrics.categoryAccuracy * 100).toFixed(1)}%` },
+              { label: 'Category Macro-F1', value: visionMeta.metrics.categoryMacroF1.toFixed(4) },
+              { label: 'Freshness ROC-AUC', value: visionMeta.metrics.freshnessRocAuc.toFixed(4) },
+              { label: 'Freshness Acc', value: `${(visionMeta.metrics.freshnessAccuracy * 100).toFixed(1)}%` },
+              { label: 'Freshness P / R', value: `${(visionMeta.metrics.freshnessPrecision * 100).toFixed(0)}% / ${(visionMeta.metrics.freshnessRecall * 100).toFixed(0)}%` },
+              { label: 'Bundle Size', value: `${visionMeta.modelSizeMb} MB` },
             ].map((stat) => (
               <div
                 key={stat.label}

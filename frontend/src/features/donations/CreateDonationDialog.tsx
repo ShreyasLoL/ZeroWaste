@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, ImagePlus, Sparkles, X } from 'lucide-rea
 import { toast } from 'sonner';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
 import { analyzeSurplusIntake } from '@/lib/aiIntakeAssistant';
+import type { FoodVisionPrediction } from '@/lib/foodVisionModel';
 import { playSoundCue } from '@/lib/soundEngine';
 import {
   ALLERGEN_LABELS,
@@ -22,6 +23,7 @@ import type {
   QuantityUnit,
   StorageCondition,
 } from '@/types/domain';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { ScreeningPanel } from './ScreeningPanel';
@@ -62,6 +64,7 @@ export function CreateDonationDialog({
   const [aiFeedback, setAiFeedback] = useState<{
     engine: string;
     visualFreshnessNote: string | null;
+    visionPrediction?: FoodVisionPrediction;
     warnings: string[];
     disclaimer: string;
   } | null>(null);
@@ -312,8 +315,11 @@ export function CreateDonationDialog({
         engine:
           result.engine === 'gemini-2.5-flash'
             ? 'Gemini 2.5 Flash (Vision + NLP)'
-            : 'Local Kitchen NLP Extractor',
+            : result.engine === 'on-device-vision-cnn'
+              ? `On-Device Vision CNN (${result.visionPrediction?.gpuTrainedOn ?? 'Colab GPU'})`
+              : 'Local Kitchen NLP Extractor',
         visualFreshnessNote: result.visualFreshnessNote,
+        visionPrediction: result.visionPrediction,
         warnings: result.warnings,
         disclaimer: result.disclaimer,
       });
@@ -449,8 +455,34 @@ export function CreateDonationDialog({
                     <span className="font-semibold text-[var(--zw-ink)]">
                       Filled via {aiFeedback.engine}
                     </span>
-                    <span className="text-[var(--zw-ink-muted)]">Human verification required</span>
+                    <span className="text-[var(--zw-ink-muted)]">
+                      {aiFeedback.visionPrediction
+                        ? `${aiFeedback.visionPrediction.inferenceMs} ms on-device · Human review required`
+                        : 'Human verification required'}
+                    </span>
                   </div>
+                  {aiFeedback.visionPrediction && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Badge tone="oxblood">
+                        {aiFeedback.visionPrediction.categoryLabel} · {aiFeedback.visionPrediction.confidencePct}%
+                      </Badge>
+                      <Badge
+                        tone={
+                          aiFeedback.visionPrediction.freshnessStatus === 'spoilage_concern'
+                            ? 'error'
+                            : aiFeedback.visionPrediction.freshnessStatus === 'inspect_closely'
+                              ? 'review'
+                              : 'success'
+                        }
+                      >
+                        {aiFeedback.visionPrediction.freshnessStatus === 'spoilage_concern'
+                          ? `Spoilage warning · ${aiFeedback.visionPrediction.freshnessScorePct}%`
+                          : aiFeedback.visionPrediction.freshnessStatus === 'inspect_closely'
+                            ? `Inspect closely · ${aiFeedback.visionPrediction.freshnessScorePct}%`
+                            : `Visually fresh · ${aiFeedback.visionPrediction.freshnessScorePct}%`}
+                      </Badge>
+                    </div>
+                  )}
                   {aiFeedback.visualFreshnessNote && (
                     <p className="text-[var(--zw-ink)]">{aiFeedback.visualFreshnessNote}</p>
                   )}
