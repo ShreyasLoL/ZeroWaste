@@ -23,7 +23,7 @@ const buttonVariants = cva(
         ghost:
           'bg-transparent text-[var(--zw-ink-muted)] border border-transparent hover:bg-[var(--zw-surface-muted)]/45 hover:text-[var(--zw-ink)]',
         danger:
-          'bg-[var(--zw-error-bg)] text-[var(--zw-error-fg)] border border-[var(--zw-error-border)] hover:bg-[#f4d6d1]',
+          'bg-[var(--zw-error-bg)] text-[var(--zw-error-fg)] border border-[var(--zw-error-border)] hover:bg-[var(--zw-error-hover)]',
       },
       size: {
         sm: 'min-h-[36px] px-3 py-1.5 text-[13px]',

@@ -23,6 +23,7 @@
 
   --zw-error-fg: #9B302B;
   --zw-error-bg: #FAE6E3;
+  --zw-error-hover: #F4D6D1;
   --zw-error-border: #E5B9B4;
 
   --zw-info-fg: #28566D;
@@ -88,6 +89,7 @@ html[data-theme="dark"] {
 
   --zw-error-fg: #F28B82;
   --zw-error-bg: #351B19;
+  --zw-error-hover: #4A2320;
   --zw-error-border: #6D342F;
 
   --zw-info-fg: #81C3E0;

@@ -228,6 +228,37 @@ html[data-theme="dark"] .zw-leaflet-map .leaflet-control-attribution a {
   color: #d9798c !important;
 }
 
+html[data-theme="dark"] .zw-leaflet-map .leaflet-popup-content-wrapper,
+html[data-theme="dark"] .zw-leaflet-map .leaflet-popup-tip {
+  background: var(--zw-surface) !important;
+  color: var(--zw-ink) !important;
+  border: 1px solid var(--zw-border);
+  box-shadow: var(--zw-shadow-popover) !important;
+}
+
+html[data-theme="dark"] .zw-leaflet-map .leaflet-popup-close-button {
+  color: var(--zw-ink-muted) !important;
+}
+
+html[data-theme="dark"] .zw-leaflet-map .leaflet-popup-close-button:hover {
+  color: var(--zw-ink) !important;
+}
+
+html[data-theme="dark"] .zw-leaflet-map .leaflet-bar {
+  border-color: var(--zw-border) !important;
+  box-shadow: var(--zw-shadow-subtle) !important;
+}
+
+html[data-theme="dark"] .zw-leaflet-map .leaflet-bar a {
+  background-color: var(--zw-surface) !important;
+  color: var(--zw-ink) !important;
+  border-bottom-color: var(--zw-border) !important;
+}
+
+html[data-theme="dark"] .zw-leaflet-map .leaflet-bar a:hover {
+  background-color: var(--zw-surface-muted) !important;
+}
+
 /* View Transitions circular theme switch */
 ::view-transition-old(root),
 ::view-transition-new(root) {

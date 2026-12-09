@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet';
 import { clsx } from 'clsx';
+import { useThemeStore } from '@/hooks/useThemeStore';
 import { formatRemainingDuration } from '@/lib/format';
 import type { Donation, Organization } from '@/types/domain';
 import { BENGALURU_CENTER, OSM_ATTRIBUTION, OSM_TILE_URL } from './mapConstants';
@@ -26,14 +27,14 @@ export interface DonationMapViewProps {
   onSelectDonation: (donationId: string) => void;
 }
 
-function getUrgencyMeta(hoursRemaining: number): { color: string; label: string } {
+function getUrgencyMeta(hoursRemaining: number, isDark: boolean): { color: string; label: string } {
   if (hoursRemaining < 2) {
-    return { color: '#9B302B', label: 'Urgent (< 2h)' };
+    return { color: isDark ? '#F28B82' : '#9B302B', label: 'Urgent (< 2h)' };
   }
   if (hoursRemaining <= 4) {
-    return { color: '#79500D', label: 'Soon (2–4h)' };
+    return { color: isDark ? '#F0C265' : '#79500D', label: 'Soon (2–4h)' };
   }
-  return { color: '#702D3D', label: 'Standard (> 4h)' };
+  return { color: isDark ? '#D9798C' : '#702D3D', label: 'Standard (> 4h)' };
 }
 
 function MapBoundsController({
@@ -77,6 +78,8 @@ export default function DonationMapInner({
   selectedDonationId,
   onSelectDonation,
 }: DonationMapViewProps) {
+  const theme = useThemeStore((s) => s.theme);
+  const isDark = theme === 'dark';
   const ngoLat = typeof activeNgo.lat === 'number' ? activeNgo.lat : BENGALURU_CENTER.lat;
   const ngoLng = typeof activeNgo.lng === 'number' ? activeNgo.lng : BENGALURU_CENTER.lng;
 
@@ -89,7 +92,7 @@ export default function DonationMapInner({
       }
       const hoursRemaining =
         (new Date(donation.expiresAt).getTime() - nowMs) / 3_600_000;
-      const urgency = getUrgencyMeta(hoursRemaining);
+      const urgency = getUrgencyMeta(hoursRemaining, isDark);
       mapped.push({
         donation,
         donor,
@@ -101,7 +104,7 @@ export default function DonationMapInner({
       });
     }
     return mapped;
-  }, [donations, organizations, nowMs]);
+  }, [donations, organizations, nowMs, isDark]);
 
   const selectedPin = useMemo(
     () => pins.find((p) => p.donation.id === selectedDonationId) ?? null,
@@ -130,17 +133,17 @@ export default function DonationMapInner({
             center={[ngoLat, ngoLng]}
             radius={9}
             pathOptions={{
-              color: '#FAF7F2',
+              color: isDark ? '#1F1819' : '#FAF7F2',
               weight: 2.5,
-              fillColor: '#205638',
+              fillColor: isDark ? '#7AD39B' : '#205638',
               fillOpacity: 0.95,
             }}
           >
             <Popup>
-              <div className="text-[12.5px] leading-snug">
-                <div className="font-semibold text-[#205638]">Your location</div>
+              <div className="text-[12.5px] leading-snug text-[var(--zw-ink)]">
+                <div className="font-semibold text-[var(--zw-success-fg)]">Your location</div>
                 <div>{activeNgo.name}</div>
-                <div className="text-[11px] text-[#66595A]">{activeNgo.addressLabel}</div>
+                <div className="text-[11px] text-[var(--zw-ink-muted)]">{activeNgo.addressLabel}</div>
               </div>
             </Popup>
           </CircleMarker>
@@ -155,7 +158,13 @@ export default function DonationMapInner({
                 center={[pin.lat, pin.lng]}
                 radius={isSelected ? 11 : 8}
                 pathOptions={{
-                  color: isSelected ? '#2C2425' : '#FAF7F2',
+                  color: isSelected
+                    ? isDark
+                      ? '#F3ECE4'
+                      : '#2C2425'
+                    : isDark
+                      ? '#1F1819'
+                      : '#FAF7F2',
                   weight: isSelected ? 3 : 2,
                   fillColor: pin.urgencyColor,
                   fillOpacity: 0.92,
@@ -165,10 +174,10 @@ export default function DonationMapInner({
                 }}
               >
                 <Popup>
-                  <div className="space-y-1 text-[12.5px] leading-snug min-w-[170px]">
-                    <div className="font-semibold text-[#2C2425]">{pin.donation.title}</div>
-                    <div className="text-[#66595A]">{pin.donor.name}</div>
-                    <div className="font-medium tabular-nums text-[#2C2425]">
+                  <div className="space-y-1 text-[12.5px] leading-snug min-w-[170px] text-[var(--zw-ink)]">
+                    <div className="font-semibold text-[var(--zw-ink)]">{pin.donation.title}</div>
+                    <div className="text-[var(--zw-ink-muted)]">{pin.donor.name}</div>
+                    <div className="font-medium tabular-nums text-[var(--zw-ink)]">
                       {pin.donation.remainingServings} servings · {timeInfo.label}
                     </div>
                   </div>

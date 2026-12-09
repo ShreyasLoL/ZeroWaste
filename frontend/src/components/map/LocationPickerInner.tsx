@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 function createOxbloodPinIcon() {
   return L.divIcon({
     className: 'zw-leaflet-pin',
-    html: `<span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:9999px;background:#702D3D;border:3px solid #FAF7F2;box-shadow:0 2px 6px rgba(44,36,37,0.35);"></span>`,
+    html: `<span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:9999px;background:var(--zw-oxblood);border:3px solid var(--zw-surface);box-shadow:var(--zw-shadow-subtle);"></span>`,
     iconSize: [22, 22],
     iconAnchor: [11, 11],
   });

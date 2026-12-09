@@ -3,6 +3,7 @@ import { clsx } from 'clsx';
 import heroCityMap2400Webp from '@/assets/hero-city-map-2400.webp';
 import heroCityMap1280Webp from '@/assets/hero-city-map-1280.webp';
 import heroCityMapFallbackJpg from '@/assets/hero-city-map.jpg';
+import { useThemeStore } from '@/hooks/useThemeStore';
 import {
   type DispatchStateSnapshot,
   type HeroCameraFrame,
@@ -33,6 +34,7 @@ export function HeroMapRedistribution({
   className,
 }: HeroMapRedistributionProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const theme = useThemeStore((s) => s.theme);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const pinsLayerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -113,6 +115,7 @@ export function HeroMapRedistribution({
       engine = new HeroMapEngine(canvas, {
         anchorMode,
         reducedMotion: prefersReducedMotion,
+        theme: useThemeStore.getState().theme,
         onDispatchChange: handleDispatchUpdate,
         onCameraChange: handleCameraChange,
       });
@@ -144,6 +147,10 @@ export function HeroMapRedistribution({
   useEffect(() => {
     engineRef.current?.setAnchorMode(anchorMode);
   }, [anchorMode]);
+
+  useEffect(() => {
+    engineRef.current?.setTheme(theme);
+  }, [theme]);
 
   useEffect(() => {
     engineRef.current?.setReducedMotion(prefersReducedMotion);

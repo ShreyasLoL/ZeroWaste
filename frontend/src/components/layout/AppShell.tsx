@@ -246,7 +246,7 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
               </Popover.Trigger>
               <Popover.Portal>
                 <Popover.Positioner sideOffset={8} align="end" className="z-50">
-                  <Popover.Popup className="w-[min(360px,calc(100vw-2rem))] rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)] p-4 shadow-[var(--zw-shadow-elevated)] outline-none">
+                  <Popover.Popup className="w-[min(360px,calc(100vw-2rem))] rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)] p-4 shadow-[var(--zw-shadow-popover)] outline-none">
                     <div className="flex items-center justify-between border-b border-[var(--zw-border)] pb-2.5">
                       <span className="text-[14px] font-semibold text-[var(--zw-ink)]">
                         Activity updates

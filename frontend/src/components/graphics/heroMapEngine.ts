@@ -702,6 +702,7 @@ interface IntroStateSample {
 export interface HeroMapEngineOptions {
   anchorMode?: MapAnchorMode;
   reducedMotion?: boolean;
+  theme?: 'light' | 'dark';
   onDispatchChange?: (snapshot: DispatchStateSnapshot) => void;
   onCameraChange?: (frame: HeroCameraFrame) => void;
 }
@@ -714,6 +715,7 @@ export class HeroMapEngine {
   private dpr = 1;
   private anchorMode: MapAnchorMode;
   private reducedMotion: boolean;
+  private theme: 'light' | 'dark';
   private onDispatchChange?: (snapshot: DispatchStateSnapshot) => void;
   private onCameraChange?: (frame: HeroCameraFrame) => void;
 
@@ -745,6 +747,7 @@ export class HeroMapEngine {
     this.ctx = ctx;
     this.anchorMode = options.anchorMode ?? 'right';
     this.reducedMotion = Boolean(options.reducedMotion);
+    this.theme = options.theme ?? 'light';
     this.storyMode = this.reducedMotion ? 'network_2d' : 'intro_3d';
     this.onDispatchChange = options.onDispatchChange;
     this.onCameraChange = options.onCameraChange;
@@ -775,6 +778,156 @@ export class HeroMapEngine {
     this.rebuildPaths();
     this.emitCameraFrame();
     this.render();
+  }
+
+  public setTheme(theme: 'light' | 'dark'): void {
+    if (this.theme === theme) return;
+    this.theme = theme;
+    this.render();
+  }
+
+  private getPalette() {
+    if (this.theme === 'dark') {
+      return {
+        surface: '#1F1819',
+        ink: '#F3ECE4',
+        oxblood: '#D9798C',
+        oxbloodRgba: (a: number) => `rgba(217, 121, 140, ${a})`,
+        roseRgba: (a: number) => `rgba(158, 104, 115, ${a})`,
+        roseWashRgba: (a: number) => `rgba(56, 34, 39, ${a})`,
+        successRgba: (a: number) => `rgba(122, 211, 155, ${a})`,
+        shadowSoft: 'rgba(10, 7, 8, 0.34)',
+        shadowVan: 'rgba(10, 7, 8, 0.45)',
+        cornice: 'rgba(158, 104, 115, 0.36)',
+        parapetDefault: 'rgba(158, 104, 115, 0.42)',
+        bistroWindowUpper: 'rgba(244, 210, 148, 0.88)',
+        bistroWindowGround: 'rgba(245, 200, 120, 0.96)',
+        otherWindowUpper: 'rgba(194, 179, 181, 0.20)',
+        otherWindowGround: 'rgba(194, 179, 181, 0.14)',
+        penthouse: {
+          roof: '#342A2C',
+          wallLight: '#2C2325',
+          wallMid: '#241C1E',
+          wallDark: '#1C1517',
+          stroke: 'rgba(158, 104, 115, 0.55)',
+        },
+        bistro: {
+          roof: '#3B2B2F',
+          wallLight: '#332428',
+          wallMid: '#2B1E21',
+          wallDark: '#22171A',
+          stroke: '#D9798C',
+          parapet: 'rgba(217, 121, 140, 0.52)',
+          skylightFill: '#492C33',
+          skylightStroke: 'rgba(217, 121, 140, 0.85)',
+          awningFill: '#D9798C',
+          awningStroke: '#1F1819',
+        },
+        cityBlock: {
+          roof: '#2E2527',
+          wallLight: '#281F21',
+          wallMid: '#21191B',
+          wallDark: '#1A1315',
+          stroke: 'rgba(158, 104, 115, 0.45)',
+        },
+        crate: {
+          roof: '#E08A9C',
+          wallLight: '#D9798C',
+          wallMid: '#B85D70',
+          wallDark: '#924455',
+          stroke: '#1F1819',
+        },
+        van: {
+          chassis: { roof: '#211A1B', light: '#2A2123', mid: '#211A1B', dark: '#171112', stroke: '#120D0E' },
+          wheelTire: '#120D0E',
+          wheelRim: '#9E8D90',
+          cargo: { roof: '#3A2E31', light: '#33282A', mid: '#2A2022', dark: '#21181A', stroke: '#D9798C' },
+          chill: { roof: '#3A2E31', light: '#312628', mid: '#281E20', dark: '#1E1618', stroke: '#D9798C' },
+          chillActive: '#D9798C',
+          chillIdle: '#9E6873',
+          cab: { roof: '#3A2E31', light: '#33282A', mid: '#291F21', dark: '#201719', stroke: '#D9798C' },
+          livery: '#D9798C',
+          seam: 'rgba(243, 236, 228, 0.35)',
+          tailBrake: '#FF6B7D',
+          tailIdle: '#C94D5C',
+          windshield: '#191314',
+          windshieldSheen: 'rgba(243, 236, 228, 0.24)',
+          sideWindow: '#211A1B',
+          headlampMoving: '#FFF6D8',
+          headlampIdle: '#DFD2BD',
+        },
+      };
+    }
+
+    return {
+      surface: '#FAF7F2',
+      ink: '#2C2425',
+      oxblood: '#702D3D',
+      oxbloodRgba: (a: number) => `rgba(112, 45, 61, ${a})`,
+      roseRgba: (a: number) => `rgba(196, 164, 170, ${a})`,
+      roseWashRgba: (a: number) => `rgba(232, 217, 220, ${a})`,
+      successRgba: (a: number) => `rgba(32, 86, 56, ${a})`,
+      shadowSoft: 'rgba(44, 36, 37, 0.13)',
+      shadowVan: 'rgba(44, 36, 37, 0.28)',
+      cornice: 'rgba(130, 114, 108, 0.35)',
+      parapetDefault: 'rgba(184, 171, 160, 0.55)',
+      bistroWindowUpper: 'rgba(244, 210, 148, 0.82)',
+      bistroWindowGround: 'rgba(245, 200, 120, 0.94)',
+      otherWindowUpper: 'rgba(92, 78, 76, 0.24)',
+      otherWindowGround: 'rgba(92, 78, 76, 0.18)',
+      penthouse: {
+        roof: '#FAF7F2',
+        wallLight: '#EAE2D8',
+        wallMid: '#DAD0C4',
+        wallDark: '#C4B9AC',
+        stroke: 'rgba(160, 146, 138, 0.7)',
+      },
+      bistro: {
+        roof: '#FAF7F2',
+        wallLight: '#F3ECE3',
+        wallMid: '#E3D8CD',
+        wallDark: '#CFC3B7',
+        stroke: '#702D3D',
+        parapet: 'rgba(112, 45, 61, 0.45)',
+        skylightFill: '#E8D9DC',
+        skylightStroke: 'rgba(112, 45, 61, 0.8)',
+        awningFill: '#702D3D',
+        awningStroke: '#FAF7F2',
+      },
+      cityBlock: {
+        roof: '#F7F2EB',
+        wallLight: '#EFE8DF',
+        wallMid: '#DFD6CA',
+        wallDark: '#C8BEB2',
+        stroke: '#B2A59A',
+      },
+      crate: {
+        roof: '#8D3A4D',
+        wallLight: '#702D3D',
+        wallMid: '#5D2331',
+        wallDark: '#4B1B27',
+        stroke: '#FAF7F2',
+      },
+      van: {
+        chassis: { roof: '#3B3032', light: '#493C3E', mid: '#3B3032', dark: '#2A2123', stroke: '#261E20' },
+        wheelTire: '#241C1E',
+        wheelRim: '#D2C8BE',
+        cargo: { roof: '#FAF7F2', light: '#F4EFE8', mid: '#E7DFD5', dark: '#D4C9BD', stroke: '#702D3D' },
+        chill: { roof: '#FAF7F2', light: '#E9E1D7', mid: '#D8CFC4', dark: '#C4B9AD', stroke: '#702D3D' },
+        chillActive: '#702D3D',
+        chillIdle: '#C4A4AA',
+        cab: { roof: '#FAF7F2', light: '#F3EDE6', mid: '#E4DCD1', dark: '#D1C6B9', stroke: '#702D3D' },
+        livery: '#702D3D',
+        seam: 'rgba(44, 36, 37, 0.5)',
+        tailBrake: '#E1394D',
+        tailIdle: '#8C2534',
+        windshield: '#2F2628',
+        windshieldSheen: 'rgba(250, 247, 242, 0.24)',
+        sideWindow: '#382D2F',
+        headlampMoving: '#FFF8E2',
+        headlampIdle: '#EFE6D5',
+      },
+    };
   }
 
   public setReducedMotion(reduced: boolean): void {
@@ -1315,6 +1468,8 @@ export class HeroMapEngine {
     ctx.save();
     ctx.globalAlpha *= options.alpha;
 
+    const themePal = this.getPalette();
+
     // 1. Soft architectural ground cast shadow (projected on z=0)
     if (options.showShadow && options.shadowShift) {
       const shPts = corners.map((c) =>
@@ -1326,7 +1481,7 @@ export class HeroMapEngine {
         else ctx.lineTo(p.x, p.y);
       });
       ctx.closePath();
-      ctx.fillStyle = 'rgba(44, 36, 37, 0.13)';
+      ctx.fillStyle = themePal.shadowSoft;
       ctx.fill();
     }
 
@@ -1384,7 +1539,7 @@ export class HeroMapEngine {
         ctx.beginPath();
         ctx.moveTo(m0.x, m0.y);
         ctx.lineTo(m1.x, m1.y);
-        ctx.strokeStyle = 'rgba(130, 114, 108, 0.35)';
+        ctx.strokeStyle = themePal.cornice;
         ctx.lineWidth = 0.55;
         ctx.stroke();
 
@@ -1398,12 +1553,12 @@ export class HeroMapEngine {
           // Upper story window
           this.drawWallWindowQuad(
             b0, b1, r0, r1, u0, u1, 0.59, 0.80,
-            options.isHeroBistro ? 'rgba(244, 210, 148, 0.82)' : 'rgba(92, 78, 76, 0.24)',
+            options.isHeroBistro ? themePal.bistroWindowUpper : themePal.otherWindowUpper,
           );
           // Ground floor facade (warm illuminated storefront for Central Bistro)
           this.drawWallWindowQuad(
             b0, b1, r0, r1, u0, u1, 0.14, 0.42,
-            options.isHeroBistro ? 'rgba(245, 200, 120, 0.94)' : 'rgba(92, 78, 76, 0.18)',
+            options.isHeroBistro ? themePal.bistroWindowGround : themePal.otherWindowGround,
           );
         }
       }
@@ -1433,7 +1588,7 @@ export class HeroMapEngine {
       else ctx.lineTo(ix, iy);
     });
     ctx.closePath();
-    ctx.strokeStyle = palette.parapet ?? 'rgba(184, 171, 160, 0.55)';
+    ctx.strokeStyle = palette.parapet ?? themePal.parapetDefault;
     ctx.lineWidth = 0.7;
     ctx.stroke();
 
@@ -1450,13 +1605,7 @@ export class HeroMapEngine {
         zTop,
         zTop + heightSpan * 0.24,
         cam,
-        {
-          roof: '#FAF7F2',
-          wallLight: '#EAE2D8',
-          wallMid: '#DAD0C4',
-          wallDark: '#C4B9AC',
-          stroke: 'rgba(160, 146, 138, 0.7)',
-        },
+        themePal.penthouse,
         { alpha: 1, showShadow: false },
       );
     }
@@ -1512,6 +1661,7 @@ export class HeroMapEngine {
     const wCx = bistro.corners.reduce((s, c) => s + c.x, 0) / bistro.corners.length;
     const wCy = bistro.corners.reduce((s, c) => s + c.y, 0) / bistro.corners.length;
 
+    const themePal = this.getPalette();
     ctx.save();
     ctx.globalAlpha *= alpha;
 
@@ -1525,9 +1675,9 @@ export class HeroMapEngine {
       else ctx.lineTo(p.x, p.y);
     });
     ctx.closePath();
-    ctx.fillStyle = '#E8D9DC';
+    ctx.fillStyle = themePal.bistro.skylightFill;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(112, 45, 61, 0.8)';
+    ctx.strokeStyle = themePal.bistro.skylightStroke;
     ctx.lineWidth = 1.0;
     ctx.stroke();
 
@@ -1551,9 +1701,9 @@ export class HeroMapEngine {
       else ctx.lineTo(p.x, p.y);
     });
     ctx.closePath();
-    ctx.fillStyle = '#702D3D';
+    ctx.fillStyle = themePal.bistro.awningFill;
     ctx.fill();
-    ctx.strokeStyle = '#FAF7F2';
+    ctx.strokeStyle = themePal.bistro.awningStroke;
     ctx.lineWidth = 0.7;
     ctx.stroke();
 
@@ -1592,13 +1742,7 @@ export class HeroMapEngine {
           cz,
           cz + crateSize * 0.95,
           cam,
-          {
-            roof: '#8D3A4D',
-            wallLight: '#702D3D',
-            wallMid: '#5D2331',
-            wallDark: '#4B1B27',
-            stroke: '#FAF7F2',
-          },
+          themePal.crate,
           { alpha: crateAlpha },
         );
       }
@@ -1610,15 +1754,15 @@ export class HeroMapEngine {
       const pulse = (this.elapsed * 1.15) % 1;
       ctx.beginPath();
       ctx.arc(roofAnchor.x, roofAnchor.y, 5 + pulse * 26, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(112, 45, 61, ${(1 - pulse) * 0.85})`;
+      ctx.strokeStyle = themePal.oxbloodRgba((1 - pulse) * 0.85);
       ctx.lineWidth = 1.6;
       ctx.stroke();
 
       ctx.beginPath();
       ctx.arc(roofAnchor.x, roofAnchor.y, 4.2, 0, Math.PI * 2);
-      ctx.fillStyle = '#702D3D';
+      ctx.fillStyle = themePal.oxblood;
       ctx.fill();
-      ctx.strokeStyle = '#FAF7F2';
+      ctx.strokeStyle = themePal.surface;
       ctx.lineWidth = 1.2;
       ctx.stroke();
     }
@@ -1650,6 +1794,7 @@ export class HeroMapEngine {
   ): void {
     const { building, zTop } = item;
     const shadowShift = { x: zTop * 0.36, y: zTop * 0.22 };
+    const themePal = this.getPalette();
 
     if (building.isHeroBistro) {
       this.drawBuildingVolume(
@@ -1657,14 +1802,7 @@ export class HeroMapEngine {
         0,
         zTop,
         cam,
-        {
-          roof: '#FAF7F2',
-          wallLight: '#F3ECE3',
-          wallMid: '#E3D8CD',
-          wallDark: '#CFC3B7',
-          stroke: '#702D3D',
-          parapet: 'rgba(112, 45, 61, 0.45)',
-        },
+        themePal.bistro,
         {
           alpha,
           isHeroBistro: true,
@@ -1687,13 +1825,7 @@ export class HeroMapEngine {
         0,
         zTop,
         cam,
-        {
-          roof: '#F7F2EB',
-          wallLight: '#EFE8DF',
-          wallMid: '#DFD6CA',
-          wallDark: '#C8BEB2',
-          stroke: '#B2A59A',
-        },
+        themePal.cityBlock,
         {
           alpha: alpha * 0.96,
           hasPenthouse: building.hasPenthouse,
@@ -1766,13 +1898,14 @@ export class HeroMapEngine {
       projLocal(L * 0.56, W * 0.58, 0),
       projLocal(-L * 0.54, W * 0.58, 0),
     ];
+    const themePal = this.getPalette();
     ctx.beginPath();
     shCorners.forEach((p, i) => {
       if (i === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
     });
     ctx.closePath();
-    ctx.fillStyle = 'rgba(44, 36, 37, 0.28)';
+    ctx.fillStyle = themePal.shadowVan;
     ctx.fill();
 
     // Helper to draw any convex 3D CW base footprint up from z0 to z1
@@ -1807,13 +1940,7 @@ export class HeroMapEngine {
     };
 
     // 3. Lower dark charcoal chassis skirt & bumpers
-    drawPrism(-L * 0.50, L * 0.50, W * 0.47, 0.6, 1.8, {
-      roof: '#3B3032',
-      light: '#493C3E',
-      mid: '#3B3032',
-      dark: '#2A2123',
-      stroke: '#261E20',
-    });
+    drawPrism(-L * 0.50, L * 0.50, W * 0.47, 0.6, 1.8, themePal.van.chassis);
 
     // 4. Wheels on both sides (drawn cleanly along lower axle positions)
     const wheelOffsets: Array<[number, number]> = [
@@ -1830,11 +1957,11 @@ export class HeroMapEngine {
         const wr = Math.max(2.1, u * 1.45 * wp.scaleFactor * 0.52);
         ctx.beginPath();
         ctx.arc(wp.x, wp.y, wr, 0, Math.PI * 2);
-        ctx.fillStyle = '#241C1E';
+        ctx.fillStyle = themePal.van.wheelTire;
         ctx.fill();
         ctx.beginPath();
         ctx.arc(wp.x, wp.y, wr * 0.45, 0, Math.PI * 2);
-        ctx.fillStyle = '#D2C8BE';
+        ctx.fillStyle = themePal.van.wheelRim;
         ctx.fill();
       }
     }
@@ -1844,14 +1971,8 @@ export class HeroMapEngine {
     const cabCenter = projLocal(L * 0.33, 0, 3.0);
 
     const drawCargoBox = () => {
-      // Main insulated white-parchment cargo body
-      drawPrism(-L * 0.50, L * 0.17, W * 0.50, 1.7, 7.2, {
-        roof: '#FAF7F2',
-        light: '#F4EFE8',
-        mid: '#E7DFD5',
-        dark: '#D4C9BD',
-        stroke: '#702D3D',
-      });
+      // Main insulated cargo body
+      drawPrism(-L * 0.50, L * 0.17, W * 0.50, 1.7, 7.2, themePal.van.cargo);
 
       // Signature Oxblood wrap-around livery band on side & rear walls (z: 2.9..4.6)
       const bandBase = [
@@ -1879,7 +2000,7 @@ export class HeroMapEngine {
           ctx.lineTo(r1.x, r1.y);
           ctx.lineTo(r0.x, r0.y);
           ctx.closePath();
-          ctx.fillStyle = '#702D3D';
+          ctx.fillStyle = themePal.van.livery;
           ctx.fill();
         }
       }
@@ -1894,12 +2015,12 @@ export class HeroMapEngine {
         ctx.beginPath();
         ctx.moveTo(seamB.x, seamB.y);
         ctx.lineTo(seamT.x, seamT.y);
-        ctx.strokeStyle = 'rgba(44, 36, 37, 0.5)';
+        ctx.strokeStyle = themePal.van.seam;
         ctx.lineWidth = 0.8;
         ctx.stroke();
 
         // Tail/brake lamps
-        const lampColor = isBraking ? '#E1394D' : '#8C2534';
+        const lampColor = isBraking ? themePal.van.tailBrake : themePal.van.tailIdle;
         for (const ly of [-W * 0.36, W * 0.36]) {
           const tl = projLocal(-L * 0.508, ly, 2.2);
           ctx.beginPath();
@@ -1910,38 +2031,20 @@ export class HeroMapEngine {
       }
 
       // Rooftop refrigeration unit housing + active chill indicator
-      drawPrism(-L * 0.14, L * 0.12, W * 0.30, 7.2, 8.35, {
-        roof: '#FAF7F2',
-        light: '#E9E1D7',
-        mid: '#D8CFC4',
-        dark: '#C4B9AD',
-        stroke: '#702D3D',
-      });
+      drawPrism(-L * 0.14, L * 0.12, W * 0.30, 7.2, 8.35, themePal.van.chill);
       const chillPt = projLocal(-L * 0.01, 0, 8.45);
       ctx.beginPath();
       ctx.arc(chillPt.x, chillPt.y, Math.max(1.8, 2.2 * Z), 0, Math.PI * 2);
-      ctx.fillStyle = loadFlash > 0.45 ? '#702D3D' : '#C4A4AA';
+      ctx.fillStyle = loadFlash > 0.45 ? themePal.van.chillActive : themePal.van.chillIdle;
       ctx.fill();
     };
 
     const drawFrontCab = () => {
       // Front engine hood lower section (lx: +0.16L..+0.50L, z: 1.7..3.9)
-      drawPrism(L * 0.16, L * 0.50, W * 0.46, 1.7, 3.85, {
-        roof: '#FAF7F2',
-        light: '#F3EDE6',
-        mid: '#E4DCD1',
-        dark: '#D1C6B9',
-        stroke: '#702D3D',
-      });
+      drawPrism(L * 0.16, L * 0.50, W * 0.46, 1.7, 3.85, themePal.van.cab);
 
       // Cab upper roof box (lx: +0.16L..+0.30L, z: 3.85..6.45)
-      drawPrism(L * 0.16, L * 0.30, W * 0.45, 3.85, 6.45, {
-        roof: '#FAF7F2',
-        light: '#F3EDE6',
-        mid: '#E4DCD1',
-        dark: '#D1C6B9',
-        stroke: '#702D3D',
-      });
+      drawPrism(L * 0.16, L * 0.30, W * 0.45, 3.85, 6.45, themePal.van.cab);
 
       // Sloped raked dark-glass windshield connecting hood edge to cab roof
       const wsPts = [
@@ -1956,9 +2059,9 @@ export class HeroMapEngine {
         else ctx.lineTo(p.x, p.y);
       });
       ctx.closePath();
-      ctx.fillStyle = '#2F2628';
+      ctx.fillStyle = themePal.van.windshield;
       ctx.fill();
-      ctx.strokeStyle = '#702D3D';
+      ctx.strokeStyle = themePal.oxblood;
       ctx.lineWidth = 0.7;
       ctx.stroke();
 
@@ -1968,7 +2071,7 @@ export class HeroMapEngine {
       ctx.lineTo(lerp(wsPts[0]!.x, wsPts[1]!.x, 0.45), lerp(wsPts[0]!.y, wsPts[1]!.y, 0.45));
       ctx.lineTo(wsPts[3]!.x, wsPts[3]!.y);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(250, 247, 242, 0.24)';
+      ctx.fillStyle = themePal.van.windshieldSheen;
       ctx.fill();
 
       // Side cab window (on camera-facing side)
@@ -1985,7 +2088,7 @@ export class HeroMapEngine {
         else ctx.lineTo(p.x, p.y);
       });
       ctx.closePath();
-      ctx.fillStyle = '#382D2F';
+      ctx.fillStyle = themePal.van.sideWindow;
       ctx.fill();
 
       // Warm ivory front headlamps
@@ -1993,7 +2096,7 @@ export class HeroMapEngine {
         const hl = projLocal(L * 0.505, ly, 2.3);
         ctx.beginPath();
         ctx.arc(hl.x, hl.y, 1.8, 0, Math.PI * 2);
-        ctx.fillStyle = isMoving ? '#FFF8E2' : '#EFE6D5';
+        ctx.fillStyle = isMoving ? themePal.van.headlampMoving : themePal.van.headlampIdle;
         ctx.fill();
       }
     };
@@ -2018,6 +2121,7 @@ export class HeroMapEngine {
     alpha = 1,
   ): void {
     if (alpha <= 0.01) return;
+    const themePal = this.getPalette();
     const ctx = this.ctx;
     ctx.save();
     ctx.globalAlpha *= alpha;
@@ -2027,7 +2131,7 @@ export class HeroMapEngine {
       const haloR = (13 + Math.sin(this.elapsed * 4.5) * 2) * scale;
       ctx.beginPath();
       ctx.arc(0, 0, haloR, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(112, 45, 61, 0.14)';
+      ctx.fillStyle = themePal.oxbloodRgba(0.16);
       ctx.fill();
     }
 
@@ -2035,10 +2139,10 @@ export class HeroMapEngine {
 
     ctx.beginPath();
     ctx.arc(0, 0, (primary ? 8.5 : 5.5) * scale, 0, Math.PI * 2);
-    ctx.fillStyle = '#FAF7F2';
+    ctx.fillStyle = themePal.surface;
     ctx.fill();
     ctx.lineWidth = primary ? 1.8 : 1.3;
-    ctx.strokeStyle = primary ? '#702D3D' : 'rgba(112, 45, 61, 0.7)';
+    ctx.strokeStyle = primary ? themePal.oxblood : themePal.oxbloodRgba(0.72);
     ctx.stroke();
 
     const s = (primary ? 4.6 : 3.0) * scale;
@@ -2048,7 +2152,7 @@ export class HeroMapEngine {
     ctx.lineTo(-s * 0.34, 0);
     ctx.lineTo(-s * 0.72, s * 0.72);
     ctx.closePath();
-    ctx.fillStyle = primary ? '#702D3D' : 'rgba(112, 45, 61, 0.8)';
+    ctx.fillStyle = primary ? themePal.oxblood : themePal.oxbloodRgba(0.82);
     ctx.fill();
 
     ctx.restore();
@@ -2085,6 +2189,7 @@ export class HeroMapEngine {
     const activeCorridor = MAP_CORRIDORS[this.activeRouteIndex]!;
     const activePath = this.builtPaths[this.activeRouteIndex]!;
 
+    const themePal = this.getPalette();
     // 1. Soft Need Zone territorial halos (fade in cleanly during pull-out)
     if (networkAlpha > 0.01) {
       ctx.save();
@@ -2099,11 +2204,11 @@ export class HeroMapEngine {
         grad.addColorStop(
           0,
           isTarget && phase === 'arrived'
-            ? 'rgba(32, 86, 56, 0.24)'
-            : 'rgba(196, 164, 170, 0.36)',
+            ? themePal.successRgba(0.24)
+            : themePal.roseRgba(0.36),
         );
-        grad.addColorStop(0.65, 'rgba(232, 217, 220, 0.16)');
-        grad.addColorStop(1, 'rgba(232, 217, 220, 0)');
+        grad.addColorStop(0.65, themePal.roseWashRgba(0.18));
+        grad.addColorStop(1, themePal.roseWashRgba(0));
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
         ctx.fillStyle = grad;
@@ -2114,8 +2219,8 @@ export class HeroMapEngine {
         ctx.arc(pt.x, pt.y, isTarget ? 28 : 20, 0, Math.PI * 2);
         ctx.strokeStyle =
           isTarget && phase === 'arrived'
-            ? 'rgba(32, 86, 56, 0.48)'
-            : 'rgba(112, 45, 61, 0.26)';
+            ? themePal.successRgba(0.50)
+            : themePal.oxbloodRgba(0.28);
         ctx.lineWidth = 1.1;
         ctx.stroke();
         ctx.setLineDash([]);
@@ -2133,7 +2238,7 @@ export class HeroMapEngine {
           else ctx.lineTo(sp.x, sp.y);
         });
         ctx.setLineDash([4, 5]);
-        ctx.strokeStyle = 'rgba(196, 164, 170, 0.48)';
+        ctx.strokeStyle = themePal.roseRgba(0.48);
         ctx.lineWidth = 1.25;
         ctx.stroke();
         ctx.setLineDash([]);
@@ -2160,7 +2265,7 @@ export class HeroMapEngine {
           else ctx.lineTo(sp.x, sp.y);
         }
         ctx.setLineDash([6, 5]);
-        ctx.strokeStyle = 'rgba(112, 45, 61, 0.72)';
+        ctx.strokeStyle = themePal.oxbloodRgba(0.75);
         ctx.lineWidth = 2.2;
         ctx.stroke();
         ctx.setLineDash([]);
@@ -2169,7 +2274,7 @@ export class HeroMapEngine {
         const pFrac = cycleFrac / 0.12;
         ctx.beginPath();
         ctx.arc(src.x, src.y, 10 + pFrac * 24, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(112, 45, 61, ${(1 - pFrac) * 0.78})`;
+        ctx.strokeStyle = themePal.oxbloodRgba((1 - pFrac) * 0.78);
         ctx.lineWidth = 1.8;
         ctx.stroke();
       } else {
@@ -2189,7 +2294,7 @@ export class HeroMapEngine {
             ctx.lineTo(sp.x, sp.y);
           }
           ctx.setLineDash([6, 5]);
-          ctx.strokeStyle = 'rgba(112, 45, 61, 0.45)';
+          ctx.strokeStyle = themePal.oxbloodRgba(0.48);
           ctx.lineWidth = 2.0;
           ctx.stroke();
           ctx.setLineDash([]);
@@ -2198,7 +2303,7 @@ export class HeroMapEngine {
             const sp = mapPt(tp.x, tp.y);
             ctx.beginPath();
             ctx.arc(sp.x, sp.y, 2.2, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(112, 45, 61, 0.35)';
+            ctx.fillStyle = themePal.oxbloodRgba(0.38);
             ctx.fill();
           }
           ctx.restore();
@@ -2216,8 +2321,8 @@ export class HeroMapEngine {
           ctx.lineTo(courierScr.x, courierScr.y);
           ctx.strokeStyle =
             phase === 'arrived'
-              ? 'rgba(32, 86, 56, 0.82)'
-              : 'rgba(112, 45, 61, 0.90)';
+              ? themePal.successRgba(0.84)
+              : themePal.oxbloodRgba(0.92);
           ctx.lineWidth = 3.0;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
@@ -2236,7 +2341,7 @@ export class HeroMapEngine {
               const sp = mapPt(wakePt.x, wakePt.y);
               ctx.beginPath();
               ctx.arc(sp.x, sp.y, 2.6 - w * 0.4, 0, Math.PI * 2);
-              ctx.fillStyle = `rgba(196, 164, 170, ${0.75 - w * 0.15})`;
+              ctx.fillStyle = themePal.roseRgba(0.75 - w * 0.15);
               ctx.fill();
             }
             ctx.restore();
@@ -2268,13 +2373,13 @@ export class HeroMapEngine {
             : Math.min(1, (cycleFrac - 0.86) / 0.14);
           ctx.beginPath();
           ctx.arc(dst.x, dst.y, 12 + aFrac * 34, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(32, 86, 56, ${(1 - aFrac) * 0.78})`;
+          ctx.strokeStyle = themePal.successRgba((1 - aFrac) * 0.78);
           ctx.lineWidth = 2.0;
           ctx.stroke();
 
           ctx.beginPath();
           ctx.arc(dst.x, dst.y, 8 + Math.max(0, aFrac - 0.2) * 26, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(196, 164, 170, ${(1 - aFrac) * 0.65})`;
+          ctx.strokeStyle = themePal.roseRgba((1 - aFrac) * 0.65);
           ctx.lineWidth = 1.4;
           ctx.stroke();
         }
