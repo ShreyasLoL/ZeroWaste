@@ -3,10 +3,16 @@ import {
   AttributionControl,
   Map as MapLibreMap,
   Popup,
+  setWorkerUrl,
   type GeoJSONSource,
   type MapLayerMouseEvent,
 } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+
+if (typeof window !== 'undefined' && maplibreWorkerUrl) {
+  setWorkerUrl(maplibreWorkerUrl);
+}
 import { clsx } from 'clsx';
 import {
   BANGALORE_BOUNDS,
@@ -45,6 +51,32 @@ function getMapStyleUrl(isDark: boolean): string {
     : 'https://tiles.openfreemap.org/styles/positron';
 }
 
+function tuneBasemapForTheme(map: MapLibreMap, dark: boolean): void {
+  if (!dark) return;
+  const setPaint = (
+    layerId: string,
+    prop: 'background-color' | 'fill-color' | 'line-color' | 'text-color',
+    value: string,
+  ) => {
+    if (map.getLayer(layerId)) {
+      map.setPaintProperty(layerId, prop, value);
+    }
+  };
+  setPaint('background', 'background-color', '#171314');
+  setPaint('water', 'fill-color', '#222B33');
+  setPaint('landuse_park', 'fill-color', '#1E2722');
+  setPaint('highway_minor', 'line-color', '#2E2629');
+  setPaint('highway_major_subtle', 'line-color', '#4A3E42');
+  setPaint('highway_major_casing', 'line-color', 'rgba(128, 110, 116, 0.72)');
+  setPaint('highway_major_inner', 'line-color', '#2A2225');
+  setPaint('highway_motorway_casing', 'line-color', 'rgba(156, 126, 134, 0.85)');
+  setPaint('highway_motorway_inner', 'line-color', '#35282C');
+  setPaint('place_suburb', 'text-color', '#BFB0B3');
+  setPaint('place_city', 'text-color', '#BFB0B3');
+  setPaint('place_city_large', 'text-color', '#BFB0B3');
+  setPaint('place_town', 'text-color', '#BFB0B3');
+}
+
 export default function BangaloreHeroMapInner({
   anchorMode = 'right',
   replayNonce = 0,
@@ -60,6 +92,7 @@ export default function BangaloreHeroMapInner({
   const isDarkRef = useRef(isDark);
   isDarkRef.current = isDark;
   const loadedDarkRef = useRef<boolean>(isDark);
+  const styleReadyRef = useRef<boolean>(false);
 
   const [strategy, setStrategy] = useState<OptimizerStrategy>('min_cost_max_flow');
   const [phaseIdx, setPhaseIdx] = useState<1 | 2 | 3 | 4>(1);
@@ -190,7 +223,7 @@ export default function BangaloreHeroMapInner({
 
   // Helper to attach/refresh GeoJSON sources & styled layers cleanly
   const syncMapLayers = (map: MapLibreMap, dark: boolean, pairs = routePairsRef.current) => {
-    if (!map.isStyleLoaded()) return;
+    if (!styleReadyRef.current) return;
 
     const oxblood = dark ? '#D9798C' : '#702D3D';
     const rose = dark ? '#9E6873' : '#C4A4AA';
@@ -337,12 +370,13 @@ export default function BangaloreHeroMapInner({
 
     const initialDark = isDarkRef.current;
     loadedDarkRef.current = initialDark;
+    styleReadyRef.current = false;
 
     const map = new MapLibreMap({
       container,
       style: getMapStyleUrl(initialDark),
       center: initialCenter,
-      zoom: anchorMode === 'right' ? 11.15 : 10.75,
+      zoom: anchorMode === 'right' ? 11.15 : 11.05,
       minZoom: 10.4,
       maxZoom: 15,
       maxBounds: BANGALORE_BOUNDS,
@@ -400,30 +434,46 @@ export default function BangaloreHeroMapInner({
         .addTo(map);
     };
 
-    map.on('load', () => {
+    const handleStyleLoad = () => {
+      styleReadyRef.current = true;
+      tuneBasemapForTheme(map, isDarkRef.current);
       syncMapLayers(map, isDarkRef.current, routePairsRef.current);
+    };
 
-      map.on('click', 'donor-circles', handleDonorClick);
-      map.on('click', 'ngo-circles', handleNgoClick);
-      map.on('mouseenter', 'donor-circles', () => {
-        map.getCanvas().style.cursor = 'pointer';
-      });
-      map.on('mouseleave', 'donor-circles', () => {
-        map.getCanvas().style.cursor = '';
-      });
-      map.on('mouseenter', 'ngo-circles', () => {
-        map.getCanvas().style.cursor = 'pointer';
-      });
-      map.on('mouseleave', 'ngo-circles', () => {
-        map.getCanvas().style.cursor = '';
-      });
-    });
+    const handleDonorEnter = () => {
+      map.getCanvas().style.cursor = 'pointer';
+    };
+    const handleDonorLeave = () => {
+      map.getCanvas().style.cursor = '';
+    };
+    const handleNgoEnter = () => {
+      map.getCanvas().style.cursor = 'pointer';
+    };
+    const handleNgoLeave = () => {
+      map.getCanvas().style.cursor = '';
+    };
+
+    map.on('style.load', handleStyleLoad);
+    map.on('click', 'donor-circles', handleDonorClick);
+    map.on('click', 'ngo-circles', handleNgoClick);
+    map.on('mouseenter', 'donor-circles', handleDonorEnter);
+    map.on('mouseleave', 'donor-circles', handleDonorLeave);
+    map.on('mouseenter', 'ngo-circles', handleNgoEnter);
+    map.on('mouseleave', 'ngo-circles', handleNgoLeave);
 
     return () => {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
+      styleReadyRef.current = false;
+      map.off('style.load', handleStyleLoad);
+      map.off('click', 'donor-circles', handleDonorClick);
+      map.off('click', 'ngo-circles', handleNgoClick);
+      map.off('mouseenter', 'donor-circles', handleDonorEnter);
+      map.off('mouseleave', 'donor-circles', handleDonorLeave);
+      map.off('mouseenter', 'ngo-circles', handleNgoEnter);
+      map.off('mouseleave', 'ngo-circles', handleNgoLeave);
       popup.remove();
       map.remove();
       mapRef.current = null;
@@ -440,23 +490,17 @@ export default function BangaloreHeroMapInner({
         : [BANGALORE_CENTER.lng, BANGALORE_CENTER.lat];
     map.jumpTo({
       center: target,
-      zoom: anchorMode === 'right' ? 11.15 : 10.75,
+      zoom: anchorMode === 'right' ? 11.15 : 11.05,
     });
   }, [anchorMode]);
 
-  // Swap basemap style and layer paint cleanly only when dark/light mode changes
+  // Swap basemap style cleanly only when dark/light mode changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map || loadedDarkRef.current === isDark) return;
     loadedDarkRef.current = isDark;
-    const applyStyle = () => {
-      syncMapLayers(map, isDark, routePairsRef.current);
-    };
-    map.once('style.load', applyStyle);
+    styleReadyRef.current = false;
     map.setStyle(getMapStyleUrl(isDark));
-    return () => {
-      map.off('style.load', applyStyle);
-    };
   }, [isDark]);
 
   // Run smooth one-shot animation across Bengaluru routes when loaded, replayed, or strategy changed
@@ -470,7 +514,7 @@ export default function BangaloreHeroMapInner({
     }
 
     const applySettledState = () => {
-      if (!map.isStyleLoaded()) return;
+      if (!styleReadyRef.current) return;
       syncMapLayers(map, isDark, routePairs);
       const forest = isDark ? '#7AD39B' : '#205638';
       if (map.getLayer('knn-lines')) {
@@ -486,7 +530,7 @@ export default function BangaloreHeroMapInner({
     };
 
     if (prefersReducedMotion) {
-      if (map.isStyleLoaded()) {
+      if (styleReadyRef.current) {
         applySettledState();
         return;
       }
@@ -503,7 +547,7 @@ export default function BangaloreHeroMapInner({
       if (cancelled) return;
       const elapsedSec = (now - startTime) / 1000;
 
-      if (!map.isStyleLoaded() || !map.getSource('couriers')) {
+      if (!styleReadyRef.current || !map.getSource('couriers')) {
         rafRef.current = requestAnimationFrame(frame);
         return;
       }
@@ -570,12 +614,12 @@ export default function BangaloreHeroMapInner({
     };
 
     const kick = () => {
-      if (cancelled) return;
+      if (cancelled || !styleReadyRef.current) return;
       syncMapLayers(map, isDark, routePairs);
       rafRef.current = requestAnimationFrame(frame);
     };
 
-    if (map.isStyleLoaded()) kick();
+    if (styleReadyRef.current) kick();
     else map.once('style.load', kick);
 
     return () => {
