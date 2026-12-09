@@ -1884,6 +1884,79 @@ export class HeroMapEngine {
     const themePal = this.getPalette();
 
     if (building.isHeroBistro) {
+      const ctx = this.ctx;
+      if (this.theme === 'dark') {
+        // Tight directional sidewalk light spill immediately outside the SE storefront edge
+        const c1 = building.corners[1]!;
+        const c2 = building.corners[2]!;
+        const dx = c2.x - c1.x;
+        const dy = c2.y - c1.y;
+        const edgeLen = Math.max(0.001, Math.hypot(dx, dy));
+        const nx = dy / edgeLen;
+        const ny = -dx / edgeLen;
+        const tanX = dx / edgeLen;
+        const tanY = dy / edgeLen;
+        const spillDist = 12.5;
+
+        const pWall0 = this.project3D(c1.x, c1.y, 0, cam);
+        const pWall1 = this.project3D(c2.x, c2.y, 0, cam);
+        const pOut1 = this.project3D(
+          c2.x + nx * spillDist + tanX * 1.8,
+          c2.y + ny * spillDist + tanY * 1.8,
+          0,
+          cam,
+        );
+        const pOut0 = this.project3D(
+          c1.x + nx * spillDist - tanX * 1.8,
+          c1.y + ny * spillDist - tanY * 1.8,
+          0,
+          cam,
+        );
+
+        const edgeMid = { x: (c1.x + c2.x) * 0.5, y: (c1.y + c2.y) * 0.5 };
+        const gStart = this.project3D(edgeMid.x, edgeMid.y, 0, cam);
+        const gEnd = this.project3D(edgeMid.x + nx * spillDist, edgeMid.y + ny * spillDist, 0, cam);
+
+        ctx.save();
+        ctx.globalAlpha *= riseAlpha;
+        const spillGrad = ctx.createLinearGradient(gStart.x, gStart.y, gEnd.x, gEnd.y);
+        spillGrad.addColorStop(0, themePal.sidewalkSpillStart);
+        spillGrad.addColorStop(1, themePal.sidewalkSpillEnd);
+        ctx.beginPath();
+        ctx.moveTo(pWall0.x, pWall0.y);
+        ctx.lineTo(pWall1.x, pWall1.y);
+        ctx.lineTo(pOut1.x, pOut1.y);
+        ctx.lineTo(pOut0.x, pOut0.y);
+        ctx.closePath();
+        ctx.fillStyle = spillGrad;
+        ctx.fill();
+        ctx.restore();
+      } else {
+        // Warm radial ground spotlight pool for day mode
+        const wCx = building.corners.reduce((s, c) => s + c.x, 0) / building.corners.length;
+        const wCy = building.corners.reduce((s, c) => s + c.y, 0) / building.corners.length;
+        const poolCenter = this.project3D(wCx, wCy, 0, cam);
+        const poolRadius = Math.max(36, 72 * cam.zoom);
+        ctx.save();
+        ctx.globalAlpha *= riseAlpha;
+        const poolGrad = ctx.createRadialGradient(
+          poolCenter.x,
+          poolCenter.y,
+          4,
+          poolCenter.x,
+          poolCenter.y,
+          poolRadius,
+        );
+        poolGrad.addColorStop(0, themePal.bistroSpotlightInner);
+        poolGrad.addColorStop(0.55, themePal.bistroSpotlightMid);
+        poolGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = poolGrad;
+        ctx.beginPath();
+        ctx.arc(poolCenter.x, poolCenter.y, poolRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       this.drawBuildingVolume(
         building.corners,
         0,
@@ -1897,6 +1970,23 @@ export class HeroMapEngine {
           shadowShift,
         },
       );
+
+      if (this.theme === 'dark') {
+        const roofPts = building.corners.map((c) => this.project3D(c.x, c.y, zTop, cam));
+        ctx.save();
+        ctx.globalAlpha *= riseAlpha * 0.85;
+        ctx.beginPath();
+        roofPts.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+        ctx.strokeStyle = themePal.bistroRim;
+        ctx.lineWidth = 1.35;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (riseFrac > 0.55) {
         const accentAlpha = riseAlpha * smoothstep(0.55, 0.92, riseFrac);
         this.drawHeroBistroAccents(
@@ -1917,7 +2007,7 @@ export class HeroMapEngine {
         cam,
         themePal.cityBlock,
         {
-          alpha: riseAlpha * 0.96,
+          alpha: riseAlpha * (this.theme === 'dark' ? 0.28 : 0.38),
           hasPenthouse: building.hasPenthouse,
           showShadow: true,
           shadowShift,
