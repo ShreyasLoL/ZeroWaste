@@ -179,6 +179,7 @@ async function getVisionSession(): Promise<import('onnxruntime-web').InferenceSe
         modelRes.arrayBuffer(),
       ]);
 
+      ort.env.wasm.wasmPaths = undefined;
       ort.env.wasm.wasmBinary = new Uint8Array(wasmBuf);
       ort.env.wasm.numThreads = 1;
       ort.env.wasm.proxy = false;
