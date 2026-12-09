@@ -1828,7 +1828,104 @@ export class HeroMapEngine {
       }
     }
 
-    // 4. Crisp Surplus Signal Pulse above Bistro roof during Act I
+    // 4. Illuminated 3D Rooftop Billboard anchoring visual attention on Central Bistro
+    const boardReveal = smoothstep(0.08, 0.35, zTop / 30);
+    if (boardReveal > 0.04) {
+      const boardAnchor = this.project3D(wCx, wCy, zTop + 2.2, cam);
+      const boardEdge = this.project3D(c2.x, c2.y, zTop + 2.2, cam);
+      const dirX = boardEdge.x - boardAnchor.x;
+      const dirY = boardEdge.y - boardAnchor.y;
+      const rawTilt = Math.atan2(dirY, dirX);
+      const boardTilt = Math.max(-0.22, Math.min(0.22, rawTilt * 0.28));
+
+      const scaleFactor = clamp01((cam.zoom - 0.92) / 0.86);
+      const boardW = Math.round(lerp(64, 134, scaleFactor));
+      const boardH = Math.round(lerp(24, 42, scaleFactor));
+      const mastLift = lerp(15, 31, scaleFactor);
+      const boardY = boardAnchor.y - mastLift;
+
+      // Subtle warm radial backlight only in day mode; night mode stays crisp matte espresso
+      if (this.theme === 'light') {
+        const glowRadius = boardW * 0.72;
+        const glowGrad = ctx.createRadialGradient(
+          boardAnchor.x,
+          boardY,
+          4,
+          boardAnchor.x,
+          boardY,
+          glowRadius,
+        );
+        glowGrad.addColorStop(0, themePal.billboardGlow);
+        glowGrad.addColorStop(1, 'rgba(255, 204, 122, 0)');
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(boardAnchor.x, boardY, glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Twin architectural steel support struts
+      const postLeftBase = this.project3D(lerp(wCx, c1.x, 0.34), lerp(wCy, c1.y, 0.34), zTop, cam);
+      const postRightBase = this.project3D(lerp(wCx, c2.x, 0.34), lerp(wCy, c2.y, 0.34), zTop, cam);
+      ctx.strokeStyle = themePal.billboardPost;
+      ctx.lineWidth = Math.max(1.2, lerp(1.1, 2.0, scaleFactor));
+      ctx.beginPath();
+      ctx.moveTo(postLeftBase.x, postLeftBase.y);
+      ctx.lineTo(boardAnchor.x - boardW * 0.24, boardY + boardH * 0.42);
+      ctx.moveTo(postRightBase.x, postRightBase.y);
+      ctx.lineTo(boardAnchor.x + boardW * 0.24, boardY + boardH * 0.42);
+      ctx.stroke();
+
+      // Illuminated rooftop placard
+      ctx.save();
+      ctx.globalAlpha *= boardReveal;
+      ctx.translate(boardAnchor.x, boardY);
+      ctx.rotate(boardTilt);
+
+      const rx = -boardW / 2;
+      const ry = -boardH / 2;
+      const radius = 5;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, boardW, boardH, radius);
+      ctx.fillStyle = themePal.billboardBg;
+      ctx.fill();
+      ctx.strokeStyle = themePal.billboardBorder;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Crisp inner spotlight trim bar
+      ctx.fillStyle = themePal.oxblood;
+      ctx.fillRect(rx + 6, ry + 5, boardW - 12, 2);
+
+      const isPickedUp = loadFlash >= 0.85;
+      if (boardW >= 82) {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = themePal.billboardText;
+        ctx.font = `600 ${Math.round(lerp(8.5, 11.5, scaleFactor))}px "Plus Jakarta Sans", system-ui, sans-serif`;
+        ctx.fillText('CENTRAL BISTRO', 0, -4.5);
+
+        const subText = isPickedUp ? 'PICKED UP' : '45 SURPLUS MEALS';
+        ctx.font = `600 ${Math.round(lerp(7.5, 9.5, scaleFactor))}px "JetBrains Mono", monospace`;
+        const textWidth = ctx.measureText(subText).width;
+        const dotR = 2.4;
+        const dotGap = 4.5;
+        const totalSubW = dotR * 2 + dotGap + textWidth;
+        const subLeft = -totalSubW / 2;
+
+        ctx.beginPath();
+        ctx.arc(subLeft + dotR, 9, dotR, 0, Math.PI * 2);
+        ctx.fillStyle = isPickedUp ? themePal.billboardSubPicked : themePal.oxblood;
+        ctx.fill();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = isPickedUp ? themePal.billboardSubPicked : themePal.billboardSub;
+        ctx.fillText(subText, subLeft + dotR * 2 + dotGap, 9);
+      }
+
+      ctx.restore();
+    }
+
+    // 5. Crisp Surplus Signal Pulse above Bistro rooftop during Act I
     if (surplusActive) {
       const roofAnchor = this.project3D(wCx, wCy, zTop + 1.5, cam);
       const pulse = (this.elapsed * 1.15) % 1;
