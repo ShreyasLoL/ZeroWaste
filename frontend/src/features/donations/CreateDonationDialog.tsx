@@ -13,7 +13,6 @@ import {
   preloadFoodVisionModel,
   type FoodVisionPrediction,
 } from '@/lib/foodVisionModel';
-import { playSoundCue } from '@/lib/soundEngine';
 import {
   ALLERGEN_LABELS,
   CATEGORY_LABELS,
@@ -45,6 +44,46 @@ interface CreateDonationDialogProps {
 
 const ALLERGENS = Object.keys(ALLERGEN_LABELS) as Allergen[];
 const DIETARY_TAGS = Object.keys(DIETARY_LABELS) as DietaryTag[];
+
+const KITCHEN_NOTE_PRESETS = [
+  {
+    label: 'Paneer biryani · 15 kg',
+    note: '15 kg paneer biryani and 40 rotis from lunch buffet, kept warm since 45 mins ago',
+  },
+  {
+    label: 'Masala dosa · 40 portions',
+    note: '40 portions masala dosa with coconut chutney & sambar, kept hot 30 mins ago',
+  },
+  {
+    label: 'Bakery croissants · 3 trays',
+    note: '3 trays assorted butter croissants & buns, ambient dry, baked 2 hours ago',
+  },
+] as const;
+
+const SERVINGS_PER_UNIT: Record<QuantityUnit, number> = {
+  kg: 3.5,
+  trays: 18,
+  portions: 1,
+  boxes: 10,
+};
+
+function estimateServingsForQuantity(qty: number, unit: QuantityUnit): string {
+  const ratio = SERVINGS_PER_UNIT[unit] ?? 1;
+  return String(Math.max(1, Math.round(qty * ratio)));
+}
+
+const DEFAULT_HANDLING_BY_STORAGE: Record<StorageCondition, string> = {
+  hot_held_above_60c:
+    'Packed in sealed stainless food pans; maintain above 60 °C or chill rapidly on arrival.',
+  refrigerated_below_5c:
+    'Chilled in sealed food-grade tubs at ≤ 5 °C; transport in insulated cold boxes.',
+  ambient_dry:
+    'Sealed dry bakery/pantry cartons; keep away from heat and moisture during transit.',
+  frozen_below_minus18c:
+    'Solidly frozen in sealed thermal containers at ≤ −18 °C; maintain cold chain.',
+};
+
+const DEFAULT_HANDLING_SET = new Set(Object.values(DEFAULT_HANDLING_BY_STORAGE));
 
 function formatDraftKitchenNote(result: AiIntakeResult): string {
   const dishOrTitle = result.visionPrediction?.dishLabel ?? result.title;
@@ -79,6 +118,7 @@ export function CreateDonationDialog({
   const [quantityValue, setQuantityValue] = useState('15');
   const [quantityUnit, setQuantityUnit] = useState<QuantityUnit>('kg');
   const [totalServings, setTotalServings] = useState('50');
+  const [servingsManual, setServingsManual] = useState(false);
   const [dietaryTags, setDietaryTags] = useState<DietaryTag[]>(['vegetarian']);
 
   const [aiNote, setAiNote] = useState('');
@@ -102,7 +142,7 @@ export function CreateDonationDialog({
   const [storageCondition, setStorageCondition] = useState<StorageCondition>('hot_held_above_60c');
   const [allergens, setAllergens] = useState<Allergen[]>([]);
   const [handlingNotes, setHandlingNotes] = useState(
-    'Packed in sealed stainless food pans; maintain above 60 °C or chill rapidly on arrival.',
+    DEFAULT_HANDLING_BY_STORAGE.hot_held_above_60c,
   );
 
   const [locationLabel, setLocationLabel] = useState(donor.addressLabel);
@@ -133,11 +173,12 @@ export function CreateDonationDialog({
     setQuantityValue('15');
     setQuantityUnit('kg');
     setTotalServings('50');
+    setServingsManual(false);
     setDietaryTags(['vegetarian']);
     setPreparedAt(toDatetimeLocalValue(new Date(t - 45 * 60_000).toISOString()));
     setStorageCondition('hot_held_above_60c');
     setAllergens([]);
-    setHandlingNotes('Packed in sealed stainless food pans; maintain above 60 °C or chill rapidly on arrival.');
+    setHandlingNotes(DEFAULT_HANDLING_BY_STORAGE.hot_held_above_60c);
     setLocationLabel(donor.addressLabel);
     setPickupStart(toDatetimeLocalValue(new Date(t + 15 * 60_000).toISOString()));
     setPickupEnd(toDatetimeLocalValue(new Date(t + 2.5 * 3_600_000).toISOString()));
@@ -257,17 +298,14 @@ export function CreateDonationDialog({
       });
 
       if (donation.status === 'available') {
-        playSoundCue('success');
         toast.success(`Listed "${donation.title}" (${donation.totalServings} servings)`, {
           description: 'Eligible under preliminary screening rules and published to NGO feed.',
         });
       } else if (donation.status === 'requires_review') {
-        playSoundCue('alert');
         toast.warning(`"${donation.title}" flagged for manual review`, {
           description: 'Review holding duration or window before releasing to NGOs.',
         });
       } else {
-        playSoundCue('alert');
         toast.error(`"${donation.title}" marked ineligible`, {
           description: 'Did not pass configured preliminary storage/holding thresholds.',
         });
@@ -344,7 +382,6 @@ export function CreateDonationDialog({
         warnings: result.warnings,
         disclaimer: result.disclaimer,
       });
-      playSoundCue('step');
       toast.info('Food identified — review the note and click Confirm & auto-fill');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to analyze note.');
@@ -384,7 +421,6 @@ export function CreateDonationDialog({
     setAiNote(formatDraftKitchenNote(updatedResult));
     setAiApplied(false);
     setAiFeedback((prev) => (prev ? { ...prev, visionPrediction: updatedVision } : prev));
-    playSoundCue('step');
   };
 
   const handleConfirmAiFill = () => {
@@ -423,6 +459,7 @@ export function CreateDonationDialog({
     setQuantityValue(String(edited?.quantityValue ?? pendingAiResult.quantityValue));
     setQuantityUnit(edited?.quantityUnit ?? pendingAiResult.quantityUnit);
     setTotalServings(String(edited?.totalServings ?? pendingAiResult.totalServings));
+    setServingsManual(true);
     setStorageCondition(edited?.storageCondition ?? pendingAiResult.storageCondition);
     const hrs = edited?.preparedHoursAgo ?? pendingAiResult.preparedHoursAgo;
     setPreparedAt(toDatetimeLocalValue(new Date(Date.now() - hrs * 3_600_000).toISOString()));
@@ -431,7 +468,6 @@ export function CreateDonationDialog({
     setHandlingNotes(edited?.handlingNotes ?? pendingAiResult.handlingNotes);
     setFieldErrors({});
     setAiApplied(true);
-    playSoundCue('success');
     toast.success('Auto-filled form from confirmed identification', {
       description: 'Verify holding temperature, servings, and allergens before publishing.',
     });
@@ -456,20 +492,36 @@ export function CreateDonationDialog({
         ].map((item) => {
           const active = step === item.num;
           const completed = step > item.num;
-          return (
-            <li
-              key={item.num}
-              className={clsx(
-                'flex items-center gap-2 rounded-[var(--zw-radius-control)] border px-3 py-2 text-[13px]',
-                active && 'border-[var(--zw-oxblood)] bg-[var(--zw-rose-wash)]/55 font-semibold text-[var(--zw-oxblood)]',
-                completed && 'border-[var(--zw-success-border)] bg-[var(--zw-success-bg)]/50 text-[var(--zw-success-fg)]',
-                !active && !completed && 'border-[var(--zw-border)] bg-[var(--zw-canvas)] text-[var(--zw-ink-muted)]',
-              )}
-            >
+          const baseClasses = clsx(
+            'flex w-full items-center gap-2 rounded-[var(--zw-radius-control)] border px-3 py-2 text-left text-[13px]',
+            active && 'border-[var(--zw-oxblood)] bg-[var(--zw-rose-wash)]/55 font-semibold text-[var(--zw-oxblood)]',
+            completed &&
+              'border-[var(--zw-success-border)] bg-[var(--zw-success-bg)]/50 text-[var(--zw-success-fg)] cursor-pointer transition-[border-color,background-color] duration-150 hover:border-[var(--zw-oxblood)]',
+            !active && !completed && 'border-[var(--zw-border)] bg-[var(--zw-canvas)] text-[var(--zw-ink-muted)]',
+          );
+          const content = (
+            <>
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[11px] tabular-nums">
                 {completed ? <Check className="h-3 w-3" aria-hidden="true" /> : item.num}
               </span>
               <span className="truncate">{item.label}</span>
+            </>
+          );
+          return (
+            <li key={item.num}>
+              {completed ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep(item.num as 1 | 2 | 3);
+                  }}
+                  className={baseClasses}
+                >
+                  {content}
+                </button>
+              ) : (
+                <div className={baseClasses}>{content}</div>
+              )}
             </li>
           );
         })}
@@ -479,7 +531,7 @@ export function CreateDonationDialog({
         {step === 1 && (
           <div className="space-y-4">
             {/* Optional AI Quick-Fill (kitchen note or food tray photo) */}
-            <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-dusty-rose)]/70 bg-[var(--zw-rose-wash)]/30 p-3.5 space-y-2.5">
+            <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-dusty-rose)]/70 bg-[var(--zw-rose-wash)]/30 p-3 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--zw-oxblood)]">
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -504,6 +556,23 @@ export function CreateDonationDialog({
                 placeholder="e.g. ~15 kg paneer biryani and 50 rotis from lunch buffet, kept warm since 45 mins ago…"
                 className="w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[13px] text-[var(--zw-ink)]"
               />
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-[var(--zw-ink-muted)]">Quick samples:</span>
+                {KITCHEN_NOTE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setAiNote(preset.note);
+                      setAiApplied(false);
+                    }}
+                    className="min-h-[26px] rounded-full border border-[var(--zw-border)] bg-[var(--zw-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--zw-ink)] transition-[border-color,color,transform] duration-150 ease-[var(--ease-out)] hover:border-[var(--zw-oxblood)] hover:text-[var(--zw-oxblood)] active:scale-[0.97] cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -667,7 +736,7 @@ export function CreateDonationDialog({
                     </div>
                   )}
 
-                  <p className="text-[var(--zw-ink-muted)]">{aiFeedback.disclaimer}</p>
+                  <p className="text-[11px] leading-snug text-[var(--zw-ink-muted)]">{aiFeedback.disclaimer}</p>
                 </div>
               )}
             </div>
@@ -731,13 +800,27 @@ export function CreateDonationDialog({
                     aria-invalid={Boolean(fieldErrors.quantityValue)}
                     aria-describedby={fieldErrors.quantityValue ? 'don-qty-error' : undefined}
                     value={quantityValue}
-                    onChange={(e) => setQuantityValue(e.target.value)}
+                    onChange={(e) => {
+                      const nextQty = e.target.value;
+                      setQuantityValue(nextQty);
+                      const numQty = Number(nextQty);
+                      if (!servingsManual && Number.isFinite(numQty) && numQty > 0) {
+                        setTotalServings(estimateServingsForQuantity(numQty, quantityUnit));
+                      }
+                    }}
                     className="w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px] tabular-nums"
                   />
                   <select
                     aria-label="Quantity unit"
                     value={quantityUnit}
-                    onChange={(e) => setQuantityUnit(e.target.value as QuantityUnit)}
+                    onChange={(e) => {
+                      const nextUnit = e.target.value as QuantityUnit;
+                      setQuantityUnit(nextUnit);
+                      const numQty = Number(quantityValue);
+                      if (!servingsManual && Number.isFinite(numQty) && numQty > 0) {
+                        setTotalServings(estimateServingsForQuantity(numQty, nextUnit));
+                      }
+                    }}
                     className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-2.5 py-2 text-[13px]"
                   >
                     <option value="kg">kg</option>
@@ -767,7 +850,10 @@ export function CreateDonationDialog({
                   aria-invalid={Boolean(fieldErrors.totalServings)}
                   aria-describedby={fieldErrors.totalServings ? 'don-servings-error' : undefined}
                   value={totalServings}
-                  onChange={(e) => setTotalServings(e.target.value)}
+                  onChange={(e) => {
+                    setServingsManual(true);
+                    setTotalServings(e.target.value);
+                  }}
                   className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px] tabular-nums"
                 />
                 {fieldErrors.totalServings && (
@@ -816,10 +902,7 @@ export function CreateDonationDialog({
                 variant="primary"
                 onClick={() => {
                   if (validateStep1()) {
-                    playSoundCue('step');
                     setStep(2);
-                  } else {
-                    playSoundCue('alert');
                   }
                 }}
               >
@@ -840,7 +923,13 @@ export function CreateDonationDialog({
                 <select
                   id="don-storage"
                   value={storageCondition}
-                  onChange={(e) => setStorageCondition(e.target.value as StorageCondition)}
+                  onChange={(e) => {
+                    const nextStorage = e.target.value as StorageCondition;
+                    setStorageCondition(nextStorage);
+                    if (!handlingNotes.trim() || DEFAULT_HANDLING_SET.has(handlingNotes.trim())) {
+                      setHandlingNotes(DEFAULT_HANDLING_BY_STORAGE[nextStorage]);
+                    }
+                  }}
                   className="mt-1.5 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3 py-2 text-[14px]"
                 >
                   {(Object.keys(STORAGE_LABELS) as StorageCondition[]).map((st) => (
@@ -856,20 +945,21 @@ export function CreateDonationDialog({
                   <label htmlFor="don-prepared" className="block text-[13px] font-semibold text-[var(--zw-ink)]">
                     Preparation time
                   </label>
-                  <div className="flex gap-1.5 text-[11px]">
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
                     {[
+                      { label: '15m ago', mins: 15 },
                       { label: '45m ago', mins: 45 },
                       { label: '3h ago', mins: 180 },
                     ].map((preset) => (
                       <button
                         key={preset.label}
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
                           setPreparedAt(
                             toDatetimeLocalValue(new Date(Date.now() - preset.mins * 60_000).toISOString()),
-                          )
-                        }
-                        className="rounded border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-1.5 py-0.5 text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)] cursor-pointer"
+                          );
+                        }}
+                        className="min-h-[28px] rounded-full border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-2.5 text-[11.5px] font-medium text-[var(--zw-ink-muted)] transition-[border-color,color,transform] duration-150 ease-[var(--ease-out)] hover:border-[var(--zw-oxblood)] hover:text-[var(--zw-ink)] active:scale-[0.97] cursor-pointer"
                       >
                         {preset.label}
                       </button>
@@ -947,10 +1037,7 @@ export function CreateDonationDialog({
                 variant="primary"
                 onClick={() => {
                   if (validateStep2()) {
-                    playSoundCue('step');
                     setStep(3);
-                  } else {
-                    playSoundCue('alert');
                   }
                 }}
               >
@@ -984,7 +1071,37 @@ export function CreateDonationDialog({
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                <span className="font-medium text-[var(--zw-ink-muted)]">Quick window:</span>
+                {[
+                  { label: 'Ready now · 2h', startMin: 10, endMin: 120, expMin: 150 },
+                  { label: 'In 30m · 3h', startMin: 30, endMin: 210, expMin: 240 },
+                  { label: 'Cold-held · 6h', startMin: 15, endMin: 330, expMin: 360 },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      const base = Date.now();
+                      setPickupStart(toDatetimeLocalValue(new Date(base + preset.startMin * 60_000).toISOString()));
+                      setPickupEnd(toDatetimeLocalValue(new Date(base + preset.endMin * 60_000).toISOString()));
+                      setExpiresAt(toDatetimeLocalValue(new Date(base + preset.expMin * 60_000).toISOString()));
+                      setFieldErrors((prev) => {
+                        const next = { ...prev };
+                        delete next.pickupEnd;
+                        delete next.expiresAt;
+                        return next;
+                      });
+                    }}
+                    className="min-h-[28px] rounded-full border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-2.5 text-[11.5px] font-medium text-[var(--zw-ink-muted)] transition-[border-color,color,transform] duration-150 ease-[var(--ease-out)] hover:border-[var(--zw-oxblood)] hover:text-[var(--zw-ink)] active:scale-[0.97] cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label htmlFor="don-pickup-start" className="block text-[13px] font-semibold text-[var(--zw-ink)]">
                   Pickup opens
@@ -1039,6 +1156,7 @@ export function CreateDonationDialog({
                   </p>
                 )}
               </div>
+            </div>
             </div>
 
             <ScreeningPanel screening={livePreviewScreening} />
