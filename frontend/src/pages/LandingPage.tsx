@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   Truck,
 } from 'lucide-react';
-import { HeroMapRedistribution } from '@/components/graphics/HeroMapRedistribution';
+import { BangaloreHeroMap } from '@/components/map/BangaloreHeroMap';
 import { AuthDialog } from '@/components/layout/AuthDialog';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
@@ -84,7 +84,6 @@ export function LandingPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const isDesktop = useIsDesktop();
-  const [selectedRouteIndex, setSelectedRouteIndex] = useState<number | null>(null);
   const [replayNonce, setReplayNonce] = useState(0);
 
   const [authOpen, setAuthOpen] = useState(false);
@@ -93,7 +92,6 @@ export function LandingPage() {
 
   const handleReplayStory = () => {
     playSoundCue('step');
-    setSelectedRouteIndex(null);
     setReplayNonce((n) => n + 1);
   };
   const [selectedStorageId, setSelectedStorageId] = useState<(typeof STORAGE_WINDOWS)[number]['id']>('hot');
@@ -147,14 +145,12 @@ export function LandingPage() {
       <main id="main-content">
         {/* HERO — Integrated editorial typography + Parchment Map Redistribution */}
         <section className="relative overflow-hidden border-b border-[var(--zw-border)]">
-          {/* Desktop full-bleed map entering zone (mounted only at md+ so one engine runs) */}
+          {/* Desktop full-bleed MapLibre Bengaluru network map (mounted only at md+ so one map runs) */}
           {isDesktop && (
             <div className="absolute inset-0 z-0">
-              <HeroMapRedistribution
+              <BangaloreHeroMap
                 anchorMode="right"
-                selectedRouteIndex={selectedRouteIndex}
                 replayNonce={replayNonce}
-                onSelectRoute={setSelectedRouteIndex}
                 className="h-full w-full"
               />
             </div>
@@ -239,14 +235,12 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* Mobile framed map view (mounted only below md) */}
+            {/* Mobile framed MapLibre Bengaluru network map (mounted only below md) */}
             {!isDesktop && (
               <div className="pointer-events-auto mt-8">
-                <HeroMapRedistribution
+                <BangaloreHeroMap
                   anchorMode="center"
-                  selectedRouteIndex={selectedRouteIndex}
                   replayNonce={replayNonce}
-                  onSelectRoute={setSelectedRouteIndex}
                   className="h-[320px] w-full rounded-[var(--zw-radius-card)] border border-[var(--zw-border)]"
                 />
                 <div className="mt-2 flex justify-end">

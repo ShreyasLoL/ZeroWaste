@@ -259,6 +259,41 @@ html[data-theme="dark"] .zw-leaflet-map .leaflet-bar a:hover {
   background-color: var(--zw-surface-muted) !important;
 }
 
+/* MapLibre GL light/dark popup & attribution styling */
+.zw-maplibre-map .maplibregl-popup-content {
+  background: var(--zw-surface);
+  color: var(--zw-ink);
+  border: 1px solid var(--zw-border);
+  border-radius: var(--zw-radius-control);
+  box-shadow: var(--zw-shadow-popover);
+  padding: 10px 12px;
+}
+
+.zw-maplibre-map .maplibregl-popup-close-button {
+  color: var(--zw-ink-muted);
+  padding: 2px 6px;
+}
+
+.zw-maplibre-map .maplibregl-popup-close-button:hover {
+  color: var(--zw-ink);
+  background: transparent;
+}
+
+.zw-maplibre-map .maplibregl-popup-tip {
+  border-top-color: var(--zw-surface);
+  border-bottom-color: var(--zw-surface);
+}
+
+.zw-maplibre-map .maplibregl-ctrl-attrib {
+  background: var(--zw-surface) !important;
+  color: var(--zw-ink-muted) !important;
+  opacity: 0.88;
+}
+
+.zw-maplibre-map .maplibregl-ctrl-attrib a {
+  color: var(--zw-oxblood) !important;
+}
+
 /* View Transitions circular theme switch */
 ::view-transition-old(root),
 ::view-transition-new(root) {
