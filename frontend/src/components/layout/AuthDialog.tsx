@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
 import { CATEGORY_LABELS } from '@/lib/format';
-import { playSoundCue } from '@/lib/soundEngine';
 import type {
   DonationCategory,
   OrganizationRole,
@@ -164,19 +163,16 @@ export function AuthDialog({
     try {
       const signedInProfile = await signIn(email.trim(), password);
       if (signedInProfile) {
-        playSoundCue('success');
         toast.success(`Welcome back, ${signedInProfile.displayName}.`);
         onOpenChange(false);
         onAuthenticated?.(signedInProfile);
       } else {
-        playSoundCue('step');
         // Email verified cleanly, but organization setup wasn't stashed locally
         setMode('signup');
         setStep(1);
         setInfoNotice('Email confirmed! Finish setting up your organization details to open your portal.');
       }
     } catch (err) {
-      playSoundCue('alert');
       setError(err instanceof Error ? err.message : 'Unable to sign in. Check your email and password.');
     } finally {
       setSubmitting(false);
@@ -189,7 +185,6 @@ export function AuthDialog({
     setInfoNotice(null);
 
     if (displayName.trim().length < 2) {
-      playSoundCue('alert');
       setError('Enter your name.');
       return;
     }
@@ -200,7 +195,6 @@ export function AuthDialog({
       // If user already signed in after confirming email but lacked an org profile, complete registration directly
       if (authUser && !profile) {
         const createdProfile = await completePendingRegistration(orgInput);
-        playSoundCue('success');
         toast.success(`Welcome to ZeroWaste, ${createdProfile.displayName}.`);
         onOpenChange(false);
         onAuthenticated?.(createdProfile);
@@ -208,7 +202,6 @@ export function AuthDialog({
       }
 
       if (!email.trim() || password.length < 6) {
-        playSoundCue('alert');
         setError('Enter a valid email and a password with at least 6 characters.');
         setSubmitting(false);
         return;
@@ -221,19 +214,16 @@ export function AuthDialog({
       });
 
       if (res.needsEmailConfirmation) {
-        playSoundCue('step');
         toast.info('Check your email to confirm your account, then sign in.');
         setInfoNotice('Account created. Check your inbox to confirm your email, then sign in below.');
         setMode('signin');
         setStep(1);
       } else if (res.profile) {
-        playSoundCue('success');
         toast.success(`Welcome to ZeroWaste, ${res.profile.displayName}.`);
         onOpenChange(false);
         onAuthenticated?.(res.profile);
       }
     } catch (err) {
-      playSoundCue('alert');
       setError(err instanceof Error ? err.message : 'Could not finish creating your account.');
     } finally {
       setSubmitting(false);
@@ -493,7 +483,6 @@ export function AuthDialog({
                 <Button
                   variant="primary"
                   onClick={() => {
-                    playSoundCue('step');
                     setStep(2);
                   }}
                 >
@@ -729,10 +718,7 @@ export function AuthDialog({
                       if (!displayName.trim() && contactName.trim()) {
                         setDisplayName(contactName.trim());
                       }
-                      playSoundCue('step');
                       setStep(3);
-                    } else {
-                      playSoundCue('alert');
                     }
                   }}
                 >

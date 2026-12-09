@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { clsx } from 'clsx';
 import { Pause, Play } from 'lucide-react';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
-import { playSoundCue } from '@/lib/soundEngine';
 import { computeNgoUsedServings } from '@/lib/lifecycle';
 import { evaluateRecommendation } from '@/lib/matching';
 import { formatInteger } from '@/lib/format';
@@ -240,7 +239,6 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
               const donorName = organizations.find((o) => o.id === edge.donorId)?.name ?? 'Donor';
               const ngoName = organizations.find((o) => o.id === edge.ngoId)?.name ?? 'NGO';
               const selectEdge = () => {
-                playSoundCue('tap');
                 setSelectedEdgeId(edge.id);
                 setSelectedNodeId(null);
               };
@@ -285,7 +283,6 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
               const selected = selectedNodeId === donor.id;
 
               const selectDonor = () => {
-                playSoundCue('tap');
                 setSelectedNodeId(donor.id);
                 setSelectedEdgeId(null);
               };
@@ -348,7 +345,6 @@ export function AllocationNetworkViz({ compact = false, className }: AllocationN
               const selected = selectedNodeId === ngo.id;
 
               const selectNgo = () => {
-                playSoundCue('tap');
                 setSelectedNodeId(ngo.id);
                 setSelectedEdgeId(null);
               };

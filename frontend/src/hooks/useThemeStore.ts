@@ -1,10 +1,8 @@
 import { create } from 'zustand';
-import { playSoundCue, setSoundEngineEnabled } from '@/lib/soundEngine';
 
 export type ThemeMode = 'light' | 'dark';
 
 const THEME_STORAGE_KEY = 'zerowaste-theme-v1';
-const SOUND_STORAGE_KEY = 'zerowaste-sound-v1';
 
 function detectInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'light';
@@ -23,17 +21,6 @@ function detectInitialTheme(): ThemeMode {
   return 'light';
 }
 
-function detectInitialSound(): boolean {
-  if (typeof window === 'undefined') return true;
-  try {
-    const saved = window.localStorage.getItem(SOUND_STORAGE_KEY);
-    if (saved === '0' || saved === 'false') return false;
-  } catch {
-    // Ignore storage access errors
-  }
-  return true;
-}
-
 export function applyThemeToDocument(theme: ThemeMode): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.theme = theme;
@@ -45,21 +32,16 @@ export function applyThemeToDocument(theme: ThemeMode): void {
 }
 
 const initialTheme = detectInitialTheme();
-const initialSound = detectInitialSound();
 applyThemeToDocument(initialTheme);
-setSoundEngineEnabled(initialSound);
 
-interface ThemeAndSoundState {
+interface ThemeState {
   theme: ThemeMode;
-  soundEnabled: boolean;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: (origin?: { x: number; y: number }) => void;
-  toggleSound: () => void;
 }
 
-export const useThemeStore = create<ThemeAndSoundState>((set, get) => ({
+export const useThemeStore = create<ThemeState>((set, get) => ({
   theme: initialTheme,
-  soundEnabled: initialSound,
 
   setTheme: (theme) => {
     applyThemeToDocument(theme);
@@ -73,7 +55,6 @@ export const useThemeStore = create<ThemeAndSoundState>((set, get) => ({
 
   toggleTheme: (origin) => {
     const next: ThemeMode = get().theme === 'dark' ? 'light' : 'dark';
-    playSoundCue(next === 'dark' ? 'themeDark' : 'themeLight');
 
     const commit = () => get().setTheme(next);
 
@@ -121,19 +102,5 @@ export const useThemeStore = create<ThemeAndSoundState>((set, get) => ({
     }
 
     commit();
-  },
-
-  toggleSound: () => {
-    const next = !get().soundEnabled;
-    setSoundEngineEnabled(next);
-    try {
-      window.localStorage.setItem(SOUND_STORAGE_KEY, next ? '1' : '0');
-    } catch {
-      // Ignore storage quota errors
-    }
-    if (next) {
-      playSoundCue('soundOn', true);
-    }
-    set({ soundEnabled: next });
   },
 }));

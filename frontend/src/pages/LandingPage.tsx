@@ -18,7 +18,6 @@ import { Panel } from '@/components/ui/Panel';
 import { TabPanel, Tabs } from '@/components/ui/Tabs';
 import { useLiveExpiryMonitor } from '@/hooks/useLiveClock';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
-import { playSoundCue } from '@/lib/soundEngine';
 import {
   EXCEPTIONAL_LIFECYCLE_STATES,
   PRIMARY_LIFECYCLE_STAGES,
@@ -468,7 +467,6 @@ export function LandingPage() {
   }, []);
 
   const handleReplayStory = () => {
-    playSoundCue('step');
     revealAllImmediately();
     setSelectedRouteIndex(null);
     setReplayNonce((n) => n + 1);
@@ -691,7 +689,6 @@ export function LandingPage() {
                 <Tabs
                   value={selectedStorageId}
                   onValueChange={(next) => {
-                    playSoundCue('tap');
                     setSelectedStorageId(next as (typeof STORAGE_WINDOWS)[number]['id']);
                   }}
                   options={STORAGE_WINDOWS.map((w) => ({
@@ -768,7 +765,6 @@ export function LandingPage() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => {
-                          playSoundCue('tap');
                           setSelectedStageIdx(idx);
                           setSelectedExceptionIdx(null);
                         }}
@@ -802,7 +798,6 @@ export function LandingPage() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => {
-                            playSoundCue('tap');
                             setSelectedExceptionIdx(idx);
                           }}
                           className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] cursor-pointer ${
