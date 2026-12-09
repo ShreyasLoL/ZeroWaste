@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import NumberFlow from '@number-flow/react';
 import {
@@ -62,20 +62,33 @@ const STORAGE_WINDOWS = [
 
 const HERO_HEADLINE = 'Surplus has somewhere to go.';
 
+const BEAT_ONE_START_MS = 60;
+const BEAT_ONE_STEP_MS = 74;
+const BEAT_TWO_START_MS = 1200;
+const BEAT_TWO_STEP_MS = 56;
+const CHAR_REVEAL_MS = 165;
+
 const HERO_WORDS = (() => {
   const words = HERO_HEADLINE.split(' ');
-  let elapsedMs = 0;
+  let beat2ElapsedMs = BEAT_TWO_START_MS;
+  let globalCharIndex = 0;
+
   return words.map((word, wordIdx) => {
+    const isBeatOne = wordIdx === 0;
+    let beat1ElapsedMs = BEAT_ONE_START_MS;
     const chars = Array.from(word).map((ch) => {
-      const delayMs = elapsedMs;
-      elapsedMs += 34;
-      return { ch, delayMs };
+      const charIdx = globalCharIndex++;
+      if (isBeatOne) {
+        const delayMs = beat1ElapsedMs;
+        beat1ElapsedMs += BEAT_ONE_STEP_MS;
+        return { ch, delayMs, charIdx };
+      }
+      const delayMs = beat2ElapsedMs;
+      beat2ElapsedMs += BEAT_TWO_STEP_MS;
+      return { ch, delayMs, charIdx };
     });
-    if (wordIdx === 1) {
-      // Subtle breath right after "Surplus has"
-      elapsedMs += 65;
-    } else if (wordIdx < words.length - 1) {
-      elapsedMs += 34;
+    if (!isBeatOne && wordIdx < words.length - 1) {
+      beat2ElapsedMs += BEAT_TWO_STEP_MS;
     }
     return {
       word,
@@ -84,6 +97,171 @@ const HERO_WORDS = (() => {
     };
   });
 })();
+
+const HERO_CHAR_DELAYS_MS = HERO_WORDS.flatMap((w) => w.chars.map((c) => c.delayMs));
+const HERO_LAST_CHAR_MS = HERO_CHAR_DELAYS_MS[HERO_CHAR_DELAYS_MS.length - 1] ?? BEAT_TWO_START_MS;
+const CARET_FADE_START_MS = HERO_LAST_CHAR_MS + 280;
+const CARET_FADE_END_MS = CARET_FADE_START_MS + 340;
+
+interface MeasuredCharBox {
+  left: number;
+  right: number;
+  top: number;
+  height: number;
+}
+
+function easeOutQuadCubic(t: number): number {
+  const clamped = Math.max(0, Math.min(1, t));
+  return 1 - Math.pow(1 - clamped, 3);
+}
+
+function HeroTypedHeadline({ immediate }: { immediate: boolean }) {
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+  const caretRef = useRef<HTMLSpanElement | null>(null);
+  const charRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const boxesRef = useRef<MeasuredCharBox[]>([]);
+
+  const measureBoxes = useCallback(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const wrapRect = wrap.getBoundingClientRect();
+    boxesRef.current = charRefs.current.map((el) => {
+      if (!el) return { left: 0, right: 0, top: 0, height: 0 };
+      const r = el.getBoundingClientRect();
+      return {
+        left: r.left - wrapRect.left,
+        right: r.right - wrapRect.left,
+        top: r.top - wrapRect.top,
+        height: r.height,
+      };
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    measureBoxes();
+    const wrap = wrapRef.current;
+    if (!wrap || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measureBoxes());
+    ro.observe(wrap);
+    if (document.fonts?.ready) {
+      void document.fonts.ready.then(() => measureBoxes());
+    }
+    return () => ro.disconnect();
+  }, [measureBoxes]);
+
+  useEffect(() => {
+    const showAllStatic = () => {
+      for (const el of charRefs.current) {
+        if (!el) continue;
+        el.style.opacity = '1';
+        el.style.transform = 'translate3d(0, 0, 0)';
+      }
+      if (caretRef.current) {
+        caretRef.current.style.opacity = '0';
+      }
+    };
+
+    if (immediate) {
+      showAllStatic();
+      return;
+    }
+
+    measureBoxes();
+    let rafId = 0;
+    const startTime = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const boxes = boxesRef.current;
+      let latestIdx = -1;
+
+      for (let i = 0; i < HERO_CHAR_DELAYS_MS.length; i++) {
+        const el = charRefs.current[i];
+        if (!el) continue;
+        const startMs = HERO_CHAR_DELAYS_MS[i]!;
+        if (elapsed >= startMs) {
+          latestIdx = i;
+          const p = Math.min(1, (elapsed - startMs) / CHAR_REVEAL_MS);
+          const eased = easeOutQuadCubic(p);
+          el.style.opacity = String(eased);
+          el.style.transform = `translate3d(0, ${(1 - eased) * 4}px, 0)`;
+        } else {
+          el.style.opacity = '0';
+          el.style.transform = 'translate3d(0, 4px, 0)';
+        }
+      }
+
+      const caret = caretRef.current;
+      if (caret && boxes.length > 0) {
+        const targetIdx = latestIdx >= 0 ? latestIdx : 0;
+        const box = boxes[targetIdx];
+        if (box && box.height > 0) {
+          const cx = latestIdx >= 0 ? box.right + 2 : Math.max(0, box.left - 3);
+          const cy = box.top + box.height * 0.11;
+          const ch = Math.max(20, box.height * 0.78);
+          caret.style.height = `${ch.toFixed(1)}px`;
+          caret.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
+
+          let caretOpacity = 0.88;
+          if (elapsed > BEAT_ONE_START_MS + BEAT_ONE_STEP_MS * 6 + CHAR_REVEAL_MS && elapsed < BEAT_TWO_START_MS) {
+            caretOpacity = 0.62 + 0.28 * Math.cos(((elapsed - 650) / 360) * Math.PI);
+          } else if (elapsed >= CARET_FADE_START_MS) {
+            const fadeT = Math.min(1, (elapsed - CARET_FADE_START_MS) / (CARET_FADE_END_MS - CARET_FADE_START_MS));
+            caretOpacity = 0.88 * (1 - fadeT);
+          }
+          caret.style.opacity = String(Math.max(0, caretOpacity));
+        }
+      }
+
+      if (elapsed < CARET_FADE_END_MS + 40) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        showAllStatic();
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [immediate, measureBoxes]);
+
+  return (
+    <h1 className="font-serif text-[clamp(42px,6.2vw,82px)] font-semibold leading-[1.04] tracking-[-0.028em] text-[var(--zw-ink)]">
+      <span className="sr-only">{HERO_HEADLINE}</span>
+      <span ref={wrapRef} aria-hidden="true" className="relative inline-block">
+        {HERO_WORDS.map((wordObj, wIdx) => (
+          <span key={wIdx} className="inline-block whitespace-nowrap">
+            {wordObj.chars.map((c) => (
+              <span
+                key={c.charIdx}
+                ref={(node) => {
+                  charRefs.current[c.charIdx] = node;
+                }}
+                style={{
+                  opacity: immediate ? 1 : 0,
+                  transform: immediate ? 'translate3d(0, 0, 0)' : 'translate3d(0, 4px, 0)',
+                }}
+                className="inline-block will-change-[transform,opacity]"
+              >
+                {c.ch}
+              </span>
+            ))}
+            {wordObj.hasSpace ? '\u00A0' : null}
+          </span>
+        ))}
+        {!immediate && (
+          <span
+            ref={caretRef}
+            aria-hidden="true"
+            style={{ opacity: 0 }}
+            className="pointer-events-none absolute top-0 left-0 w-[2.5px] rounded-full bg-[var(--zw-oxblood)] will-change-[transform,opacity]"
+          />
+        )}
+      </span>
+    </h1>
+  );
+}
 
 function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState<boolean>(() => {
@@ -130,6 +308,7 @@ export function LandingPage() {
 
   const [showParagraph, setShowParagraph] = useState(() => prefersReducedMotion);
   const [showOptions, setShowOptions] = useState(() => prefersReducedMotion);
+  const [instantHeadline, setInstantHeadline] = useState(() => prefersReducedMotion);
   const paragraphRevealedRef = useRef(prefersReducedMotion);
 
   const [authOpen, setAuthOpen] = useState(false);
@@ -138,6 +317,7 @@ export function LandingPage() {
 
   const revealAllImmediately = useCallback(() => {
     paragraphRevealedRef.current = true;
+    setInstantHeadline(true);
     setShowParagraph(true);
     setShowOptions(true);
   }, []);
@@ -148,27 +328,28 @@ export function LandingPage() {
     }
   }, [prefersReducedMotion, revealAllImmediately]);
 
-  // Fallback guarantee so paragraph reveals cleanly even when Canvas 2D is unavailable
+  // Fallback guarantee so paragraph reveals cleanly right after Beat 2 even without Canvas 2D
   useEffect(() => {
     if (showParagraph || prefersReducedMotion) return;
     const fallbackTimer = window.setTimeout(() => {
       paragraphRevealedRef.current = true;
       setShowParagraph(true);
-    }, 5100);
+    }, 2400);
     return () => window.clearTimeout(fallbackTimer);
   }, [showParagraph, prefersReducedMotion]);
 
-  // Options appear slightly after paragraph so both are settled before vehicle reaches 70%
+  // Options appear slightly after paragraph so both are settled cleanly well before vehicle reaches 70%
   useEffect(() => {
     if (!showParagraph || showOptions) return;
-    const optionsTimer = window.setTimeout(() => setShowOptions(true), 320);
+    const optionsTimer = window.setTimeout(() => setShowOptions(true), 260);
     return () => window.clearTimeout(optionsTimer);
   }, [showParagraph, showOptions]);
 
   const handleHeroDispatchChange = useCallback((snap: DispatchStateSnapshot) => {
     if (paragraphRevealedRef.current) return;
     if (
-      (snap.isIntroStory && snap.progress >= 0.34) ||
+      (snap.storyAct === 'van_departure' && snap.progress >= 0.14) ||
+      snap.storyAct === 'zoom_out' ||
       snap.storyAct === 'arrived_2d' ||
       snap.storyAct === 'network_2d'
     ) {
@@ -259,33 +440,7 @@ export function LandingPage() {
               onFocusCapture={revealAllImmediately}
               className="pointer-events-auto md:col-span-6 lg:col-span-5 space-y-6"
             >
-              <h1 className="font-serif text-[clamp(42px,6.2vw,82px)] font-semibold leading-[1.04] tracking-[-0.028em] text-[var(--zw-ink)]">
-                <span className="sr-only">{HERO_HEADLINE}</span>
-                <span aria-hidden="true">
-                  {HERO_WORDS.map((wordObj, wIdx) => (
-                    <span key={wIdx} className="inline-block whitespace-nowrap">
-                      {wordObj.chars.map((c, cIdx) => (
-                        <span
-                          key={cIdx}
-                          style={{ animationDelay: `${c.delayMs}ms` }}
-                          className="zw-hero-char"
-                        >
-                          {c.ch}
-                        </span>
-                      ))}
-                      {wIdx === HERO_WORDS.length - 1 && !prefersReducedMotion && (
-                        <span
-                          style={{
-                            animationDelay: `${wordObj.chars[wordObj.chars.length - 1]!.delayMs}ms`,
-                          }}
-                          className="zw-hero-caret ml-0.5 inline-block h-[0.82em] w-[2px] translate-y-[0.06em] rounded-full bg-[var(--zw-oxblood)] align-baseline"
-                        />
-                      )}
-                      {wordObj.hasSpace ? '\u00A0' : null}
-                    </span>
-                  ))}
-                </span>
-              </h1>
+              <HeroTypedHeadline immediate={prefersReducedMotion || instantHeadline} />
 
               <p
                 className={`max-w-[52ch] text-[17px] leading-[1.62] text-[var(--zw-ink-muted)] transition-[opacity,transform] duration-[500ms] ease-[var(--ease-out)] ${
