@@ -166,18 +166,7 @@ export const usePlatformStore = create<PlatformStoreState>((set, get) => {
 
     signUp: async (params) => {
       if (!supabaseService) throw new Error('Supabase is not configured.');
-      const res = await supabaseService.signUp(params);
-      if (!res.needsEmailConfirmation) {
-        set((prev) => ({
-          authUser: res.user,
-          authProfile: res.profile,
-          activeDonorId:
-            res.profile?.role === 'donor' ? res.profile.organizationId : prev.activeDonorId,
-          activeNgoId:
-            res.profile?.role === 'ngo' ? res.profile.organizationId : prev.activeNgoId,
-        }));
-        await syncLiveSnapshot();
-      }
+      const res = await supabaseService.signUp(params.email, params.password);
       return { needsEmailConfirmation: res.needsEmailConfirmation };
     },
 

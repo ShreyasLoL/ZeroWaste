@@ -15,9 +15,12 @@ import type {
   DonationRecommendation,
   ImpactSnapshot,
   NotificationItem,
+  Organization,
   Pickup,
+  RegisterOrganizationInput,
   SchedulePickupInput,
   StatusEvent,
+  UserProfile,
 } from '@/types/domain';
 import type { PlatformServiceContract, PlatformSnapshot } from './contracts';
 
@@ -47,6 +50,81 @@ export class MockPlatformService implements PlatformServiceContract {
 
   async loadSnapshot(): Promise<PlatformSnapshot> {
     return this.state;
+  }
+
+  async registerOrganization(input: RegisterOrganizationInput): Promise<{
+    organization: Organization;
+    profile: UserProfile;
+  }> {
+    if (!input.name.trim() || !input.addressLabel.trim() || !input.contactName.trim() || !input.contactPhone.trim()) {
+      throw new Error('Organization name, address, contact name, and phone number are required.');
+    }
+    if (!Number.isFinite(input.lat) || !Number.isFinite(input.lng) || input.lat < -90 || input.lat > 90 || input.lng < -180 || input.lng > 180) {
+      throw new Error('Valid map coordinates are required.');
+    }
+    if (input.role === 'ngo') {
+      if (!Number.isInteger(input.dailyCapacityServings) || (input.dailyCapacityServings ?? 0) <= 0) {
+        throw new Error('Daily serving capacity must be a positive whole number for NGOs.');
+      }
+      const start = input.operatingStartHour;
+      const end = input.operatingEndHour;
+      if (start === undefined || end === undefined || start < 0 || start > 23 || end < 0 || end > 23 || end <= start) {
+        throw new Error('NGO operating hours must have a valid start and later closing hour.');
+      }
+    }
+
+    const orgId = makeId(input.role);
+    const baseSchematicX =
+      input.role === 'donor'
+        ? Math.max(12, Math.min(30, 18 + (input.lng - 77.5946) * 85))
+        : Math.max(70, Math.min(88, 78 + (input.lng - 77.5946) * 85));
+    const baseSchematicY = Math.max(14, Math.min(86, 50 - (input.lat - 12.9716) * 420));
+
+    const startH = input.operatingStartHour ?? 8;
+    const endH = input.operatingEndHour ?? 20;
+    const pad2 = (n: number) => String(n).padStart(2, '0');
+
+    const organization: Organization = {
+      id: orgId,
+      name: input.name.trim(),
+      role: input.role,
+      institutionType: input.institutionType.trim() || (input.role === 'donor' ? 'Restaurant' : 'NGO / Shelter'),
+      neighborhood: input.neighborhood.trim() || 'Bengaluru',
+      addressLabel: input.addressLabel.trim(),
+      contactName: input.contactName.trim(),
+      contactPhone: input.contactPhone.trim(),
+      lat: input.lat,
+      lng: input.lng,
+      schematicPoint: { x: baseSchematicX, y: baseSchematicY },
+      ...(input.role === 'ngo'
+        ? {
+            dailyCapacityServings: input.dailyCapacityServings,
+            acceptedCategories: input.acceptedCategories ?? [],
+            dietaryCapabilities: input.dietaryCapabilities ?? [],
+            avoidedAllergens: [],
+            operatingStartHour: startH,
+            operatingEndHour: endH,
+            operatingWindowLabel: `${pad2(startH)}:00 – ${pad2(endH)}:00`,
+            hasColdChainTransport: Boolean(input.hasColdChainTransport),
+          }
+        : {}),
+    };
+
+    const profile: UserProfile = {
+      id: makeId('demo-user'),
+      email: 'demo@zerowaste.local',
+      displayName: input.displayName.trim() || input.contactName.trim(),
+      role: input.role,
+      organizationId: organization.id,
+      isDemo: true,
+    };
+
+    this.state = {
+      ...this.state,
+      organizations: [...this.state.organizations, organization],
+    };
+
+    return { organization, profile };
   }
 
   async createDonation(input: CreateDonationInput): Promise<{

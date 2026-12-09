@@ -19,20 +19,48 @@ import type {
   ImpactSnapshot,
   NotificationItem,
   Organization,
-  OrganizationRole,
   Pickup,
+  RegisterOrganizationInput,
   SchedulePickupInput,
   ScreeningAssessment,
   StatusEvent,
+  UserProfile,
 } from '@/types/domain';
 import type { PlatformServiceContract, PlatformSnapshot } from './contracts';
 
-export interface UserProfile {
-  id: string;
+export type { UserProfile };
+
+const PENDING_ORG_STORAGE_KEY = 'zerowaste_pending_org_v1';
+
+interface StashedPendingOrg {
   email: string;
-  displayName: string;
-  role: OrganizationRole;
-  organizationId: string;
+  input: RegisterOrganizationInput;
+}
+
+export function stashPendingOrganization(email: string, input: RegisterOrganizationInput): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const payload: StashedPendingOrg = { email: email.trim().toLowerCase(), input };
+    window.localStorage.setItem(PENDING_ORG_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function consumePendingOrganization(email?: string | null): RegisterOrganizationInput | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(PENDING_ORG_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StashedPendingOrg;
+    if (email && parsed.email !== email.trim().toLowerCase()) {
+      return null;
+    }
+    window.localStorage.removeItem(PENDING_ORG_STORAGE_KEY);
+    return parsed.input;
+  } catch {
+    return null;
+  }
 }
 
 function makeId(prefix: string): string {
@@ -58,6 +86,8 @@ function mapOrganization(row: any): Organization {
     addressLabel: row.address_label,
     contactName: row.contact_name,
     contactPhone: row.contact_phone,
+    lat: row.lat ?? undefined,
+    lng: row.lng ?? undefined,
     schematicPoint: { x: row.schematic_x ?? 50, y: row.schematic_y ?? 50 },
     dailyCapacityServings: row.daily_capacity_servings ?? undefined,
     acceptedCategories: (row.accepted_categories ?? []) as DonationCategory[],
@@ -184,6 +214,45 @@ export class SupabasePlatformService implements PlatformServiceContract {
       pickups: (picksRes.data ?? []).map(mapPickup),
       statusEvents: (evtsRes.data ?? []).map(mapStatusEvent),
       notifications: (notifsRes.data ?? []).map(mapNotification),
+    };
+  }
+
+  async registerOrganization(input: RegisterOrganizationInput): Promise<{
+    organization: Organization;
+    profile: UserProfile;
+  }> {
+    const client = requireClient();
+    const { data, error } = await client.rpc('register_organization', {
+      p_role: input.role,
+      p_name: input.name.trim(),
+      p_institution_type: input.institutionType.trim(),
+      p_address_label: input.addressLabel.trim(),
+      p_neighborhood: input.neighborhood.trim() || 'Bengaluru',
+      p_lat: input.lat,
+      p_lng: input.lng,
+      p_contact_name: input.contactName.trim(),
+      p_contact_phone: input.contactPhone.trim(),
+      p_display_name: input.displayName.trim(),
+      p_daily_capacity_servings: input.role === 'ngo' ? (input.dailyCapacityServings ?? null) : null,
+      p_accepted_categories: input.role === 'ngo' ? (input.acceptedCategories ?? []) : [],
+      p_dietary_capabilities: input.role === 'ngo' ? (input.dietaryCapabilities ?? []) : [],
+      p_operating_start_hour: input.role === 'ngo' ? (input.operatingStartHour ?? null) : null,
+      p_operating_end_hour: input.role === 'ngo' ? (input.operatingEndHour ?? null) : null,
+      p_has_cold_chain_transport: input.role === 'ngo' ? Boolean(input.hasColdChainTransport) : false,
+    });
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'Could not register organization.');
+    }
+
+    const { profile } = await this.getSessionAndProfile();
+    if (!profile) {
+      throw new Error('Organization created, but user profile could not be loaded.');
+    }
+
+    return {
+      organization: mapOrganization(data),
+      profile,
     };
   }
 
@@ -979,38 +1048,23 @@ export class SupabasePlatformService implements PlatformServiceContract {
     return { user: data.user, profile };
   }
 
-  async signUp(params: {
-    email: string;
-    password: string;
-    displayName: string;
-    role: OrganizationRole;
-    organizationId: string;
-  }): Promise<{ user: User | null; profile: UserProfile | null; needsEmailConfirmation: boolean }> {
+  async signUp(
+    email: string,
+    password: string,
+  ): Promise<{ user: User | null; needsEmailConfirmation: boolean }> {
     const client = requireClient();
     const { data, error } = await client.auth.signUp({
-      email: params.email,
-      password: params.password,
+      email,
+      password,
     });
     if (error) {
       throw new Error(error.message);
     }
     if (!data.session || !data.user) {
-      return { user: data.user, profile: null, needsEmailConfirmation: true };
+      return { user: data.user, needsEmailConfirmation: true };
     }
 
-    const { error: profErr } = await client.from('profiles').upsert({
-      id: data.user.id,
-      email: params.email,
-      display_name: params.displayName.trim() || params.email.split('@')[0] || 'Coordinator',
-      role: params.role,
-      organization_id: params.organizationId,
-    });
-    if (profErr) {
-      throw new Error(profErr.message);
-    }
-
-    const { profile } = await this.getSessionAndProfile();
-    return { user: data.user, profile, needsEmailConfirmation: false };
+    return { user: data.user, needsEmailConfirmation: false };
   }
 
   async signOut(): Promise<void> {

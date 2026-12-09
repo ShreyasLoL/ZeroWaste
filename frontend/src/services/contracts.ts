@@ -9,8 +9,10 @@ import type {
   NotificationItem,
   Organization,
   Pickup,
+  RegisterOrganizationInput,
   SchedulePickupInput,
   StatusEvent,
+  UserProfile,
 } from '@/types/domain';
 
 export interface PlatformSnapshot {
@@ -28,6 +30,10 @@ export interface PlatformSnapshot {
  */
 export interface PlatformServiceContract {
   loadSnapshot(): Promise<PlatformSnapshot>;
+  registerOrganization(input: RegisterOrganizationInput): Promise<{
+    organization: Organization;
+    profile: UserProfile;
+  }>;
   createDonation(input: CreateDonationInput): Promise<{
     donation: Donation;
     events: StatusEvent[];

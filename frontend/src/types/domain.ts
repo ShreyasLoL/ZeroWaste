@@ -16,6 +16,9 @@ export interface Organization {
   addressLabel: string;
   contactName: string;
   contactPhone: string;
+  /** Optional WGS84 coordinates (Bengaluru / user pin) */
+  lat?: number;
+  lng?: number;
   /** Schematic coordinate for non-geographic topology preview */
   schematicPoint: SchematicCoordinate;
   /** NGO-specific operational attributes */
@@ -24,6 +27,34 @@ export interface Organization {
   dietaryCapabilities?: DietaryTag[];
   avoidedAllergens?: Allergen[];
   operatingWindowLabel?: string;
+  operatingStartHour?: number;
+  operatingEndHour?: number;
+  hasColdChainTransport?: boolean;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  displayName: string;
+  role: OrganizationRole;
+  organizationId: string;
+  isDemo?: boolean;
+}
+
+export interface RegisterOrganizationInput {
+  role: OrganizationRole;
+  name: string;
+  institutionType: string;
+  addressLabel: string;
+  neighborhood: string;
+  lat: number;
+  lng: number;
+  contactName: string;
+  contactPhone: string;
+  displayName: string;
+  dailyCapacityServings?: number;
+  acceptedCategories?: DonationCategory[];
+  dietaryCapabilities?: DietaryTag[];
   operatingStartHour?: number;
   operatingEndHour?: number;
   hasColdChainTransport?: boolean;
