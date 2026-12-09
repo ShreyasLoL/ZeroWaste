@@ -16,16 +16,22 @@ zerowaste/
 │   │   │   ├── map/           # Lazy Leaflet / OpenStreetMap LocationPicker & DonationMapView
 │   │   │   ├── ui/            # Design-token UI primitives (Button, Panel, Badge, Dialog, Tabs, LifecycleTimeline)
 │   │   │   └── visualization/ # Network allocation graph
-│   │   ├── features/          # Donation intake, safety screening breakdown, compatibility inspector, pickup verification
+│   │   ├── features/          # Donation intake (+ AI Quick-Fill), safety screening, compatibility + ML expiry risk, pickup verification
 │   │   ├── hooks/             # Zustand store (usePlatformStore) + live expiry clock
-│   │   ├── lib/               # Screening rules, lifecycle state machine + 4-stage display mapper, Haversine matching
+│   │   ├── lib/               # Screening, lifecycle, Haversine matching, optimizer, Gemini/NLP AI intake, MLP expiry-risk model
+│   │   │   └── models/        # Serialized MLP weights & scaler (`spoilageRiskWeights.json`)
 │   │   ├── mocks/             # Seeded Bengaluru organizations, donations, allocations, pickups
 │   │   ├── services/          # PlatformServiceContract boundary (MockPlatformService & SupabasePlatformService)
 │   │   └── styles/tokens.css  # Parchment & Oxblood visual design tokens
+├── ml/                        # Expiry-risk MLP dataset/trainer (`train_local_baseline.mjs`) & Colab GPU notebook (`train_spoilage_risk_colab.ipynb`)
 ├── supabase/
+│   ├── functions/ai-intake/   # Deno Edge Function calling Gemini 2.5 Flash (Vision + structured JSON extraction)
 │   └── migrations/            # Postgres schema, RLS policies, atomic RPCs, role onboarding migration
 └── docs/
-    └── ARCHITECTURE.md
+    ├── ARCHITECTURE.md
+    ├── PROJECT_PROPOSAL.md
+    ├── TECHNICAL_REPORT.md
+    └── USER_FLOW.md
 ```
 
 ---
