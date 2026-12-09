@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Pause, Play, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { MapPin, Pause, Play, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { LivingRedistributionNetwork } from '@/components/graphics/LivingRedistributionNetwork';
 import type { NetworkLayoutVariant, NetworkTelemetry } from '@/components/graphics/networkEngine';
+import { BangaloreHeroMap } from '@/components/map/BangaloreHeroMap';
 import { OptimizerBenchmarkPanel } from '@/features/benchmark/OptimizerBenchmarkPanel';
+import { playSoundCue } from '@/lib/soundEngine';
 import { Button } from '@/components/ui/Button';
 import { Panel } from '@/components/ui/Panel';
 import { Badge } from '@/components/ui/Badge';
@@ -17,6 +19,7 @@ export function NetworkLabPage() {
   const [forceStatic, setForceStatic] = useState(false);
   const [interactive, setInteractive] = useState(true);
   const [layoutVariant, setLayoutVariant] = useState<NetworkLayoutVariant>('sandbox');
+  const [mapReplayNonce, setMapReplayNonce] = useState(0);
   const [telemetry, setTelemetry] = useState<NetworkTelemetry>({
     fps: 60,
     frameTimeMs: 16.6,
@@ -167,6 +170,50 @@ export function NetworkLabPage() {
             </div>
           </Panel>
         </div>
+
+        <section id="bangalore-map" className="space-y-4 pt-4 border-t border-[var(--zw-border)]" aria-labelledby="bangalore-map-heading">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-[var(--zw-oxblood)]" aria-hidden="true" />
+                <span className="font-mono text-[12px] uppercase tracking-[0.04em] text-[var(--zw-oxblood)] font-semibold">
+                  Bengaluru Spatial Dispatch
+                </span>
+              </div>
+              <h2
+                id="bangalore-map-heading"
+                className="font-serif text-[26px] font-semibold leading-tight text-[var(--zw-ink)]"
+              >
+                Bengaluru Geospatial Network Map
+              </h2>
+              <p className="max-w-2xl text-[14.5px] text-[var(--zw-ink-muted)]">
+                Interactive MapLibre GL + OpenStreetMap simulation across 60 Bengaluru donors and 40 partner NGOs showing spatial k-NN pruning (k = 6) and live Greedy, Gale-Shapley, and Min-Cost Max-Flow route dispatch.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Badge tone="oxblood">60 Donors · 40 NGOs · OSM</Badge>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  playSoundCue('step');
+                  setMapReplayNonce((n) => n + 1);
+                }}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Replay animation
+              </Button>
+            </div>
+          </div>
+
+          <Panel padding="none" className="relative h-[440px] sm:h-[540px] overflow-hidden bg-[var(--zw-canvas)]">
+            <BangaloreHeroMap
+              anchorMode="center"
+              replayNonce={mapReplayNonce}
+              className="h-full w-full"
+            />
+          </Panel>
+        </section>
 
         <OptimizerBenchmarkPanel seed={seed} />
       </div>
