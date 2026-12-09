@@ -14,6 +14,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { AllocationStatus, DonationStatus, ScreeningOutcome } from '@/types/domain';
+import {
+  mapAllocationStatusToDisplay,
+  mapDonationStatusToDisplay,
+  type DisplayStageKey,
+} from '@/lib/lifecycle';
 
 type SemanticTone = 'success' | 'review' | 'error' | 'info' | 'neutral' | 'oxblood';
 
@@ -51,55 +56,55 @@ export function Badge({
   );
 }
 
-const DONATION_STATUS_META: Record<
-  DonationStatus,
-  { label: string; tone: SemanticTone; Icon: typeof Info }
+const STAGE_STYLE_META: Record<
+  DisplayStageKey,
+  { tone: SemanticTone; Icon: typeof Info }
 > = {
-  created: { label: 'Created', tone: 'neutral', Icon: Clock },
-  screening: { label: 'Screening', tone: 'info', Icon: Clock },
-  available: { label: 'Available', tone: 'info', Icon: Sparkles },
-  matched: { label: 'Matched', tone: 'info', Icon: Sparkles },
-  allocated: { label: 'Allocated', tone: 'oxblood', Icon: PackageCheck },
-  pickup_scheduled: { label: 'Pickup scheduled', tone: 'oxblood', Icon: CalendarClock },
-  collected: { label: 'Collected', tone: 'success', Icon: Truck },
-  distributed: { label: 'Distributed', tone: 'success', Icon: CheckCircle2 },
-  completed: { label: 'Completed', tone: 'success', Icon: CheckCircle2 },
-  requires_review: { label: 'Requires review', tone: 'review', Icon: AlertTriangle },
-  cancelled: { label: 'Cancelled', tone: 'neutral', Icon: Ban },
-  expired: { label: 'Expired', tone: 'error', Icon: Clock },
-  ineligible: { label: 'Ineligible', tone: 'error', Icon: ShieldAlert },
-  pickup_unsuccessful: { label: 'Pickup unsuccessful', tone: 'error', Icon: XCircle },
+  posted: { tone: 'info', Icon: Sparkles },
+  claimed: { tone: 'oxblood', Icon: PackageCheck },
+  picked_up: { tone: 'success', Icon: Truck },
+  delivered: { tone: 'success', Icon: CheckCircle2 },
+  cancelled: { tone: 'neutral', Icon: Ban },
+  expired: { tone: 'error', Icon: Clock },
 };
 
 export function DonationStatusBadge({ status }: { status: DonationStatus }) {
-  const meta = DONATION_STATUS_META[status];
-  const Icon = meta.Icon;
+  const display = mapDonationStatusToDisplay(status);
+  if (display.needsReview) {
+    return (
+      <Badge tone="review" icon={<AlertTriangle className="h-3.5 w-3.5" />}>
+        {display.label} · Needs review
+      </Badge>
+    );
+  }
+  const style =
+    status === 'ineligible'
+      ? { tone: 'error' as SemanticTone, Icon: ShieldAlert }
+      : status === 'pickup_unsuccessful'
+        ? { tone: 'error' as SemanticTone, Icon: XCircle }
+        : status === 'pickup_scheduled'
+          ? { tone: 'oxblood' as SemanticTone, Icon: CalendarClock }
+          : STAGE_STYLE_META[display.key];
+  const Icon = style.Icon;
   return (
-    <Badge tone={meta.tone} icon={<Icon className="h-3.5 w-3.5" />}>
-      {meta.label}
+    <Badge tone={style.tone} icon={<Icon className="h-3.5 w-3.5" />}>
+      {display.label}
     </Badge>
   );
 }
 
-const ALLOCATION_STATUS_META: Record<
-  AllocationStatus,
-  { label: string; tone: SemanticTone; Icon: typeof Info }
-> = {
-  reserved: { label: 'Reserved', tone: 'oxblood', Icon: PackageCheck },
-  pickup_scheduled: { label: 'Pickup scheduled', tone: 'info', Icon: CalendarClock },
-  collected: { label: 'Collected', tone: 'success', Icon: Truck },
-  distributed: { label: 'Distributed', tone: 'success', Icon: CheckCircle2 },
-  completed: { label: 'Completed', tone: 'success', Icon: CheckCircle2 },
-  cancelled: { label: 'Cancelled', tone: 'neutral', Icon: Ban },
-  pickup_unsuccessful: { label: 'Pickup unsuccessful', tone: 'error', Icon: XCircle },
-};
-
 export function AllocationStatusBadge({ status }: { status: AllocationStatus }) {
-  const meta = ALLOCATION_STATUS_META[status];
-  const Icon = meta.Icon;
+  const display = mapAllocationStatusToDisplay(status);
+  const style =
+    status === 'pickup_unsuccessful'
+      ? { tone: 'error' as SemanticTone, Icon: XCircle }
+      : status === 'pickup_scheduled'
+        ? { tone: 'info' as SemanticTone, Icon: CalendarClock }
+        : STAGE_STYLE_META[display.key];
+  const Icon = style.Icon;
   return (
-    <Badge tone={meta.tone} icon={<Icon className="h-3.5 w-3.5" />}>
-      {meta.label}
+    <Badge tone={style.tone} icon={<Icon className="h-3.5 w-3.5" />}>
+      {display.label}
     </Badge>
   );
 }

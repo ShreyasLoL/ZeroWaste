@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import { RequireRole, RoleRedirect } from '@/components/layout/RouteGuard';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/EmptyState';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
@@ -77,8 +78,23 @@ export function App() {
       <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/donor" element={<DonorDashboardPage />} />
-          <Route path="/ngo" element={<NgoDashboardPage />} />
+          <Route path="/app" element={<RoleRedirect />} />
+          <Route
+            path="/donor"
+            element={
+              <RequireRole role="donor">
+                <DonorDashboardPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/ngo"
+            element={
+              <RequireRole role="ngo">
+                <NgoDashboardPage />
+              </RequireRole>
+            }
+          />
           <Route path="/intelligence" element={<IntelligencePage />} />
           <Route path="/network-lab" element={<NetworkLabPage />} />
           <Route path="*" element={<NotFoundPage />} />

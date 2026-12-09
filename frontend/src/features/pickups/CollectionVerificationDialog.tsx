@@ -108,7 +108,7 @@ export function CollectionVerificationDialog({
 
         <div>
           <label htmlFor="verifier-name" className="block text-[13px] font-semibold text-[var(--zw-ink)]">
-            Verifying courier / coordinator name
+            Verifying courier / staff member name
           </label>
           <input
             id="verifier-name"

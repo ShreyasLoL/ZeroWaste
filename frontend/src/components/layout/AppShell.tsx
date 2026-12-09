@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Popover } from '@base-ui/react/popover';
 import { clsx } from 'clsx';
 import { Bell, Building2, Check, LogIn, LogOut, Menu, RotateCcw, X } from 'lucide-react';
@@ -17,19 +17,65 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-const NAV_ITEMS = [
-  { to: '/donor', label: 'Donor portal' },
-  { to: '/ngo', label: 'NGO feed' },
-  { to: '/intelligence', label: 'Intelligence' },
-  { to: '/network-lab', label: 'Network lab' },
+interface NavItem {
+  id: string;
+  to: string;
+  label: string;
+  isActive: (pathname: string, params: URLSearchParams) => boolean;
+}
+
+const DONOR_NAV: NavItem[] = [
+  {
+    id: 'donor-new',
+    to: '/donor?new=1',
+    label: 'Post food',
+    isActive: (p, q) => p === '/donor' && q.get('new') === '1',
+  },
+  {
+    id: 'donor-listings',
+    to: '/donor?tab=active',
+    label: 'My listings',
+    isActive: (p, q) =>
+      p === '/donor' && q.get('new') !== '1' && q.get('tab') !== 'impact',
+  },
+  {
+    id: 'donor-impact',
+    to: '/donor?tab=impact',
+    label: 'Impact',
+    isActive: (p, q) => p === '/donor' && q.get('tab') === 'impact',
+  },
+];
+
+const NGO_NAV: NavItem[] = [
+  {
+    id: 'ngo-feed',
+    to: '/ngo?tab=feed',
+    label: 'Find food',
+    isActive: (p, q) => p === '/ngo' && (q.get('tab') ?? 'feed') === 'feed',
+  },
+  {
+    id: 'ngo-pickups',
+    to: '/ngo?tab=pickups',
+    label: 'My pickups',
+    isActive: (p, q) => p === '/ngo' && q.get('tab') === 'pickups',
+  },
+  {
+    id: 'ngo-history',
+    to: '/ngo?tab=history',
+    label: 'History',
+    isActive: (p, q) => p === '/ngo' && q.get('tab') === 'history',
+  },
 ];
 
 export function AppShell({ workspaceRole = 'network', children }: AppShellProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const searchParams = new URLSearchParams(location.search);
+
   const {
     organizations,
-    backendMode,
-    authProfile,
-    signOut,
+    profile,
+    exitSession,
     activeDonorId,
     activeNgoId,
     setActiveDonorId,
@@ -43,8 +89,48 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
 
+  const isDemo = Boolean(profile?.isDemo);
+  const effectiveRole =
+    workspaceRole === 'network' ? profile?.role ?? 'network' : workspaceRole;
+
+  const navItems: NavItem[] =
+    effectiveRole === 'donor'
+      ? DONOR_NAV
+      : effectiveRole === 'ngo'
+        ? NGO_NAV
+        : [
+            {
+              id: 'home',
+              to: '/',
+              label: 'Overview',
+              isActive: (p) => p === '/',
+            },
+            {
+              id: 'how-it-works',
+              to: '/intelligence',
+              label: 'How it works',
+              isActive: (p) => p === '/intelligence',
+            },
+            {
+              id: 'network-lab',
+              to: '/network-lab',
+              label: 'Network simulator',
+              isActive: (p) => p === '/network-lab',
+            },
+          ];
+
   const donors = organizations.filter((o) => o.role === 'donor');
   const ngos = organizations.filter((o) => o.role === 'ngo');
+
+  const activeOrgId =
+    profile && !profile.isDemo
+      ? profile.organizationId
+      : workspaceRole === 'donor'
+        ? activeDonorId
+        : workspaceRole === 'ngo'
+          ? activeNgoId
+          : '';
+  const activeOrg = organizations.find((o) => o.id === activeOrgId);
 
   const relevantNotifications = notifications.filter(
     (n) =>
@@ -53,6 +139,13 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
       n.recipientRole === 'all',
   );
   const unreadCount = relevantNotifications.filter((n) => !n.read).length;
+
+  async function handleExitSession() {
+    const wasDemo = isDemo;
+    await exitSession();
+    toast.info(wasDemo ? 'Exited demo workspace.' : 'Signed out.');
+    navigate('/');
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--zw-canvas)] text-[var(--zw-ink)]">
@@ -65,53 +158,75 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
           <div className="flex items-center gap-5">
             <Wordmark />
             <nav className="hidden lg:flex items-center gap-1" aria-label="Workspace navigation">
-              {NAV_ITEMS.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    clsx(
+              {navItems.map((item) => {
+                const active = item.isActive(location.pathname, searchParams);
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.to}
+                    aria-current={active ? 'page' : undefined}
+                    className={clsx(
                       'rounded-[var(--zw-radius-control)] px-3 py-1.5 text-[14px] font-medium transition-[background-color,color] duration-150',
-                      isActive
+                      active
                         ? 'bg-[var(--zw-rose-wash)]/75 text-[var(--zw-oxblood)] font-semibold'
                         : 'text-[var(--zw-ink-muted)] hover:bg-[var(--zw-canvas)] hover:text-[var(--zw-ink)]',
-                    )
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Active role organization switcher */}
-            {(workspaceRole === 'donor' || workspaceRole === 'ngo') && (
-              <div className="hidden sm:flex items-center gap-2 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-2.5 py-1">
-                <Building2 className="h-3.5 w-3.5 text-[var(--zw-ink-muted)] shrink-0" aria-hidden="true" />
-                <label htmlFor="active-org-select" className="sr-only">
-                  Active {workspaceRole === 'donor' ? 'donor' : 'NGO'} organization
-                </label>
-                <select
-                  id="active-org-select"
-                  value={workspaceRole === 'donor' ? activeDonorId : activeNgoId}
-                  onChange={(e) => {
-                    if (workspaceRole === 'donor') {
-                      setActiveDonorId(e.target.value);
-                    } else {
-                      setActiveNgoId(e.target.value);
-                    }
-                  }}
-                  className="bg-transparent text-[13px] font-medium text-[var(--zw-ink)] pr-2 py-0.5 focus-visible:outline-none cursor-pointer"
-                >
-                  {(workspaceRole === 'donor' ? donors : ngos).map((org) => (
-                    <option key={org.id} value={org.id}>
-                      {org.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            {isDemo && (
+              <Badge tone="review" className="hidden md:inline-flex">
+                Demo mode
+              </Badge>
             )}
+
+            {/* Demo switcher (only in demo mode) or fixed signed-in organization label */}
+            {(workspaceRole === 'donor' || workspaceRole === 'ngo') &&
+              (isDemo ? (
+                <div className="hidden sm:flex items-center gap-2 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-2.5 py-1">
+                  <Building2
+                    className="h-3.5 w-3.5 text-[var(--zw-ink-muted)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <label htmlFor="active-org-select" className="sr-only">
+                    Active {workspaceRole === 'donor' ? 'donor' : 'NGO'} organization
+                  </label>
+                  <select
+                    id="active-org-select"
+                    value={workspaceRole === 'donor' ? activeDonorId : activeNgoId}
+                    onChange={(e) => {
+                      if (workspaceRole === 'donor') {
+                        setActiveDonorId(e.target.value);
+                      } else {
+                        setActiveNgoId(e.target.value);
+                      }
+                    }}
+                    className="bg-transparent text-[13px] font-medium text-[var(--zw-ink)] pr-2 py-0.5 focus-visible:outline-none cursor-pointer max-w-[190px] truncate"
+                  >
+                    {(workspaceRole === 'donor' ? donors : ngos).map((org) => (
+                      <option key={org.id} value={org.id}>
+                        {org.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                activeOrg && (
+                  <div className="hidden sm:flex items-center gap-2 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-2.5 py-1 text-[13px] font-medium text-[var(--zw-ink)]">
+                    <Building2
+                      className="h-3.5 w-3.5 text-[var(--zw-ink-muted)] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="max-w-[200px] truncate">{activeOrg.name}</span>
+                  </div>
+                )
+              ))}
 
             {/* Notifications popover */}
             <Popover.Root>
@@ -128,14 +243,7 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
               </Popover.Trigger>
               <Popover.Portal>
                 <Popover.Positioner sideOffset={8} align="end" className="z-50">
-                  <Popover.Popup
-                    className={clsx(
-                      'w-[340px] max-w-[calc(100vw-24px)] rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)] p-4 shadow-[var(--zw-shadow-popover)]',
-                      'origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 ease-[var(--ease-out)] data-[ending-style]:duration-120',
-                      'data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.96]',
-                      'data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.96]',
-                    )}
-                  >
+                  <Popover.Popup className="w-[min(360px,calc(100vw-2rem))] rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)] p-4 shadow-[var(--zw-shadow-elevated)] outline-none">
                     <div className="flex items-center justify-between border-b border-[var(--zw-border)] pb-2.5">
                       <span className="text-[14px] font-semibold text-[var(--zw-ink)]">
                         Activity updates
@@ -143,9 +251,7 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
                       {unreadCount > 0 && (
                         <button
                           type="button"
-                          onClick={() =>
-                            markNotificationsRead(workspaceRole === 'network' ? undefined : workspaceRole)
-                          }
+                          onClick={() => markNotificationsRead()}
                           className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--zw-oxblood)] hover:underline cursor-pointer"
                         >
                           <Check className="h-3 w-3" aria-hidden="true" />
@@ -153,35 +259,32 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
                         </button>
                       )}
                     </div>
-                    <div className="mt-2.5 max-h-72 overflow-y-auto space-y-2">
+                    <div className="mt-2.5 max-h-72 space-y-2 overflow-y-auto pr-1">
                       {relevantNotifications.length === 0 ? (
                         <p className="py-4 text-center text-[13px] text-[var(--zw-ink-muted)]">
-                          No recent notifications.
+                          No activity notifications yet.
                         </p>
                       ) : (
                         relevantNotifications.slice(0, 8).map((n) => (
                           <div
                             key={n.id}
                             className={clsx(
-                              'rounded-[var(--zw-radius-control)] border p-2.5 text-[12px]',
+                              'rounded-[var(--zw-radius-control)] border px-3 py-2 text-[13px]',
                               n.read
-                                ? 'border-[var(--zw-border)]/70 bg-[var(--zw-canvas)]/50'
-                                : 'border-[var(--zw-dusty-rose)] bg-[var(--zw-rose-wash)]/40',
+                                ? 'border-[var(--zw-border)] bg-[var(--zw-canvas)]/50'
+                                : 'border-[var(--zw-dusty-rose)] bg-[var(--zw-rose-wash)]/45',
                             )}
                           >
-                            <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="font-semibold text-[var(--zw-ink)]">{n.title}</span>
-                              {!n.read && (
-                                <span
-                                  className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--zw-oxblood)]"
-                                  aria-label="Unread"
-                                />
-                              )}
+                              {!n.read && <Badge tone="oxblood">New</Badge>}
                             </div>
-                            <p className="mt-0.5 text-[var(--zw-ink-muted)]">{n.detail}</p>
-                            <p className="mt-1 font-mono text-[11px] text-[var(--zw-ink-muted)]">
-                              {formatDateTime(n.createdAt)}
+                            <p className="mt-0.5 text-[12.5px] leading-5 text-[var(--zw-ink-muted)]">
+                              {n.detail}
                             </p>
+                            <span className="mt-1 block font-mono text-[11px] tabular-nums text-[var(--zw-ink-muted)]">
+                              {formatDateTime(n.createdAt)}
+                            </span>
                           </div>
                         ))
                       )}
@@ -191,43 +294,50 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
               </Popover.Portal>
             </Popover.Root>
 
-            {backendMode === 'supabase' ? (
-              authProfile ? (
-                <div className="hidden sm:flex items-center gap-2">
-                  <Badge tone="success">Live · {authProfile.displayName}</Badge>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={async () => {
-                      await signOut();
-                      toast.info('Signed out (switched to local sandbox).');
-                    }}
-                  >
-                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Sign out</span>
-                  </Button>
-                </div>
-              ) : (
+            {/* Account / demo controls */}
+            {isDemo ? (
+              <div className="hidden sm:flex items-center gap-1.5">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirmResetOpen(true)}
+                  title="Reset demo sample data"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Reset</span>
+                </Button>
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={() => setAuthOpen(true)}
-                  className="hidden sm:inline-flex"
                 >
                   <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Sign in (Live DB)</span>
+                  <span>Sign in</span>
                 </Button>
-              )
-            ) : (
+                <Button variant="ghost" size="sm" onClick={handleExitSession}>
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Exit demo</span>
+                </Button>
+              </div>
+            ) : profile ? (
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setConfirmResetOpen(true)}
+                onClick={handleExitSession}
                 className="hidden sm:inline-flex"
-                title="Reset simulated demo data"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reset demo</span>
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign out</span>
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setAuthOpen(true)}
+                className="hidden sm:inline-flex"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign in</span>
               </Button>
             )}
 
@@ -238,73 +348,121 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
               aria-label="Toggle workspace menu"
               className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] text-[var(--zw-ink)] lg:hidden cursor-pointer"
             >
-              {mobileMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
+              {mobileMenuOpen ? (
+                <X className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Menu className="h-4 w-4" aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
 
         {mobileMenuOpen && (
           <div className="border-t border-[var(--zw-border)] bg-[var(--zw-surface)] px-4 py-3 lg:hidden space-y-3">
-            <nav className="grid grid-cols-2 gap-2" aria-label="Mobile workspace links">
-              {NAV_ITEMS.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-3 py-2 text-[14px] font-medium text-[var(--zw-ink)]"
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-            {(workspaceRole === 'donor' || workspaceRole === 'ngo') && (
-              <div className="flex flex-col gap-1">
-                <label htmlFor="mobile-org-select" className="text-[12px] font-medium text-[var(--zw-ink-muted)]">
-                  Active {workspaceRole === 'donor' ? 'donor' : 'NGO'}
-                </label>
-                <select
-                  id="mobile-org-select"
-                  value={workspaceRole === 'donor' ? activeDonorId : activeNgoId}
-                  onChange={(e) => {
-                    if (workspaceRole === 'donor') setActiveDonorId(e.target.value);
-                    else setActiveNgoId(e.target.value);
+            {isDemo && (
+              <div className="flex items-center justify-between gap-2">
+                <Badge tone="review">Demo mode</Badge>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setConfirmResetOpen(true);
                   }}
-                  className="h-10 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-3 text-[14px]"
+                  className="text-[12.5px] font-medium text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)] cursor-pointer"
                 >
-                  {(workspaceRole === 'donor' ? donors : ngos).map((org) => (
-                    <option key={org.id} value={org.id}>
-                      {org.name}
-                    </option>
-                  ))}
-                </select>
+                  Reset sample data
+                </button>
               </div>
             )}
-            {backendMode === 'supabase' && !authProfile && (
-              <Button
-                variant="primary"
-                size="sm"
-                className="w-full"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setAuthOpen(true);
-                }}
-              >
-                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                Sign in to save live to Supabase
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              className="w-full"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setConfirmResetOpen(true);
-              }}
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset demonstration state
-            </Button>
+
+            <nav className="grid grid-cols-3 gap-2" aria-label="Mobile workspace links">
+              {navItems.map((item) => {
+                const active = item.isActive(location.pathname, searchParams);
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.to}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={clsx(
+                      'rounded-[var(--zw-radius-control)] border px-3 py-2 text-center text-[13.5px] font-medium',
+                      active
+                        ? 'border-[var(--zw-oxblood)] bg-[var(--zw-rose-wash)]/70 text-[var(--zw-oxblood)] font-semibold'
+                        : 'border-[var(--zw-border)] bg-[var(--zw-canvas)] text-[var(--zw-ink)]',
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {(workspaceRole === 'donor' || workspaceRole === 'ngo') &&
+              (isDemo ? (
+                <div className="flex flex-col gap-1">
+                  <label
+                    htmlFor="mobile-org-select"
+                    className="text-[12px] font-medium text-[var(--zw-ink-muted)]"
+                  >
+                    Active {workspaceRole === 'donor' ? 'donor' : 'NGO'}
+                  </label>
+                  <select
+                    id="mobile-org-select"
+                    value={workspaceRole === 'donor' ? activeDonorId : activeNgoId}
+                    onChange={(e) => {
+                      if (workspaceRole === 'donor') setActiveDonorId(e.target.value);
+                      else setActiveNgoId(e.target.value);
+                    }}
+                    className="h-10 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-3 text-[14px]"
+                  >
+                    {(workspaceRole === 'donor' ? donors : ngos).map((org) => (
+                      <option key={org.id} value={org.id}>
+                        {org.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                activeOrg && (
+                  <div className="flex items-center gap-2 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-3 py-2 text-[13px] font-medium text-[var(--zw-ink)]">
+                    <Building2
+                      className="h-4 w-4 text-[var(--zw-ink-muted)] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{activeOrg.name}</span>
+                  </div>
+                )
+              ))}
+
+            <div className="flex flex-wrap gap-2">
+              {(!profile || isDemo) && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setAuthOpen(true);
+                  }}
+                >
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  Sign in or register
+                </Button>
+              )}
+              {profile && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="flex-1"
+                  onClick={async () => {
+                    setMobileMenuOpen(false);
+                    await handleExitSession();
+                  }}
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isDemo ? 'Exit demo' : 'Sign out'}
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </header>
@@ -313,11 +471,28 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
         {children}
       </main>
 
+      <footer className="border-t border-[var(--zw-border)] bg-[var(--zw-surface)] py-5 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 text-[12.5px] text-[var(--zw-ink-muted)]">
+          <span>ZeroWaste — Real-time surplus food redistribution</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link to="/" className="hover:text-[var(--zw-ink)]">
+              Overview
+            </Link>
+            <Link to="/intelligence" className="hover:text-[var(--zw-ink)]">
+              How it works
+            </Link>
+            <Link to="/network-lab" className="hover:text-[var(--zw-ink)]">
+              Network lab
+            </Link>
+          </div>
+        </div>
+      </footer>
+
       <Dialog
         open={confirmResetOpen}
         onOpenChange={setConfirmResetOpen}
-        title="Reset demonstration state?"
-        description="This restores the seeded demonstration donations, allocations, and pickups in your browser."
+        title="Reset demo sample data?"
+        description="This restores the sample donations, claims, and pickups in your browser."
         maxWidthClassName="max-w-md"
       >
         <div className="flex justify-end gap-2.5 pt-2">
@@ -329,17 +504,19 @@ export function AppShell({ workspaceRole = 'network', children }: AppShellProps)
             onClick={() => {
               resetDemoState();
               setConfirmResetOpen(false);
-              toast.success('Demonstration state restored to baseline records.');
+              toast.success('Demo sample data restored.');
             }}
           >
-            Restore baseline
+            Restore sample data
           </Button>
         </div>
       </Dialog>
+
       <AuthDialog
         open={authOpen}
         onOpenChange={setAuthOpen}
         defaultRole={workspaceRole === 'ngo' ? 'ngo' : 'donor'}
+        onAuthenticated={() => navigate('/app')}
       />
     </div>
   );

@@ -8,6 +8,7 @@ vi.mock('@number-flow/react', () => ({
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
+import { RequireRole, RoleRedirect } from '@/components/layout/RouteGuard';
 import { LandingPage } from '@/pages/LandingPage';
 import { DonorDashboardPage } from '@/pages/DonorDashboardPage';
 import { NgoDashboardPage } from '@/pages/NgoDashboardPage';
@@ -66,8 +67,23 @@ function renderAt(initialRoute: string) {
       <Toaster />
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/donor" element={<DonorDashboardPage />} />
-        <Route path="/ngo" element={<NgoDashboardPage />} />
+        <Route path="/app" element={<RoleRedirect />} />
+        <Route
+          path="/donor"
+          element={
+            <RequireRole role="donor">
+              <DonorDashboardPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/ngo"
+          element={
+            <RequireRole role="ngo">
+              <NgoDashboardPage />
+            </RequireRole>
+          }
+        />
         <Route path="/intelligence" element={<IntelligencePage />} />
         <Route path="/network-lab" element={<NetworkLabPage />} />
       </Routes>
@@ -76,15 +92,61 @@ function renderAt(initialRoute: string) {
 }
 
 describe('ZeroWaste rendered UI integration', () => {
-  it('renders the landing page with hero headline, primary actions, and interactive sections', () => {
+  it('renders the landing page with hero headline, primary actions, demo role buttons, and interactive sections', () => {
     renderAt('/');
     expect(screen.getByRole('heading', { name: /surplus has somewhere to go\./i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /donate food/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /find available donations/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /try as restaurant/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /try as ngo/i }).length).toBeGreaterThan(0);
     const replayButton = screen.getByRole('button', { name: /replay 3d to 2d dispatch story/i });
     expect(replayButton).toBeInTheDocument();
     fireEvent.click(replayButton);
     expect(screen.getByText(/demonstration session ledger/i)).toBeInTheDocument();
+  });
+
+  it('redirects unauthenticated visitors on /donor to landing with auth dialog open', async () => {
+    renderAt('/donor');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /sign in to zerowaste/i })).toBeInTheDocument();
+  });
+
+  it('enforces role-scoped route guards and hides org switcher when signed in', async () => {
+    // Demo donor hitting /ngo redirects to /donor
+    usePlatformStore.getState().enterDemoRole('donor');
+    const donorRedirectView = renderAt('/ngo');
+    expect(await screen.findByRole('button', { name: /post surplus food/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My listings' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Impact' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Find food' })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /active donor organization/i })).toBeInTheDocument();
+    donorRedirectView.unmount();
+
+    // Demo NGO hitting /donor redirects to /ngo
+    usePlatformStore.getState().enterDemoRole('ngo');
+    const ngoRedirectView = renderAt('/donor');
+    expect(await screen.findByRole('link', { name: 'Find food' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My pickups' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'History' })).toBeInTheDocument();
+    ngoRedirectView.unmount();
+
+    // Signed-in non-demo account hides the org switcher dropdown
+    usePlatformStore.setState({
+      profile: {
+        id: 'user-signed-in',
+        email: 'kitchen@northgate.org',
+        displayName: 'Priya Nair',
+        role: 'donor',
+        organizationId: 'donor-northgate',
+        isDemo: false,
+      },
+      authLoading: false,
+    });
+    renderAt('/donor');
+    expect(await screen.findByRole('button', { name: /post surplus food/i })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('combobox', { name: /active donor organization/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('renders the Network Lab with reduced-motion static SVG fallback', () => {
@@ -94,9 +156,10 @@ describe('ZeroWaste rendered UI integration', () => {
   });
 
   it('executes donor creation, screening disclosure, NGO compatibility & over-allocation guard, and lifecycle progression', async () => {
-    // 1. Donor creates a donation
+    // 1. Donor creates a donation in demo mode
+    usePlatformStore.getState().enterDemoRole('donor');
     const donorView = renderAt('/donor');
-    fireEvent.click(screen.getByRole('button', { name: /create donation/i }));
+    fireEvent.click(screen.getByRole('button', { name: /post surplus food/i }));
 
     const titleInput = await screen.findByLabelText(/food description/i);
     fireEvent.change(titleInput, { target: { value: 'Roasted millet & vegetable stew' } });
@@ -115,6 +178,7 @@ describe('ZeroWaste rendered UI integration', () => {
     donorView.unmount();
 
     // 2. NGO inspects compatibility, fails over-allocation, then reserves 40 servings
+    usePlatformStore.getState().enterDemoRole('ngo');
     const ngoView = renderAt('/ngo');
     const listingButton = await screen.findByRole('button', { name: /roasted millet & vegetable stew/i });
     fireEvent.click(listingButton);
@@ -158,8 +222,8 @@ describe('ZeroWaste rendered UI integration', () => {
     const completeButton = await screen.findByRole('button', { name: /mark completed/i });
     fireEvent.click(completeButton);
 
-    const completedBadges = await screen.findAllByText('Completed');
-    expect(completedBadges.length).toBeGreaterThan(0);
+    const deliveredBadges = await screen.findAllByText('Delivered');
+    expect(deliveredBadges.length).toBeGreaterThan(0);
     ngoView.unmount();
 
     // 3. Intelligence page reflects live session data and supports keyboard selection

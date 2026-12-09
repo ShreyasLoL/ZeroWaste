@@ -69,19 +69,23 @@ export function DonorDashboardPage() {
     allocations,
     pickups,
     statusEvents,
+    profile,
     activeDonorId,
     reviewFlaggedDonation,
     cancelDonation,
     completeCollection,
   } = usePlatformStore();
 
+  const isDemo = Boolean(profile?.isDemo);
+  const resolvedDonorId = profile && !profile.isDemo ? profile.organizationId : activeDonorId;
   const activeDonor =
-    organizations.find((o) => o.id === activeDonorId && o.role === 'donor') ??
+    organizations.find((o) => o.id === resolvedDonorId && o.role === 'donor') ??
     organizations.find((o) => o.role === 'donor')!;
 
   const [createOpen, setCreateOpen] = useState(searchParams.get('new') === '1');
   const [searchQuery, setSearchQuery] = useState('');
   const [scopeAllDonors, setScopeAllDonors] = useState(false);
+  const effectiveScopeAll = isDemo && scopeAllDonors;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [reviewNotes, setReviewNotes] = useState('');
@@ -114,11 +118,11 @@ export function DonorDashboardPage() {
   }, [searchParams, setSearchParams]);
 
   const scopedDonations = useMemo(() => {
-    const base = scopeAllDonors
+    const base = effectiveScopeAll
       ? donations
       : donations.filter((d) => d.donorId === activeDonor.id);
     return [...base].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [donations, activeDonor.id, scopeAllDonors]);
+  }, [donations, activeDonor.id, effectiveScopeAll]);
 
   const counts = useMemo(() => {
     const active = scopedDonations.filter((d) => ACTIVE_STATUSES.has(d.status)).length;
@@ -174,6 +178,26 @@ export function DonorDashboardPage() {
     };
   }, [scopedDonations, pickups, nowMs]);
 
+  const impactSummary = useMemo(() => {
+    const delivered = scopedDonations.filter(
+      (d) => d.status === 'distributed' || d.status === 'completed',
+    );
+    const deliveredServings = delivered.reduce((s, d) => s + d.totalServings, 0);
+    const totalKg = scopedDonations
+      .filter((d) => d.status !== 'ineligible' && d.status !== 'cancelled')
+      .reduce(
+        (s, d) =>
+          s + (d.quantityUnit === 'kg' ? d.quantityValue : Math.round(d.totalServings * 0.32)),
+        0,
+      );
+    return {
+      deliveredCount: delivered.length,
+      deliveredServings,
+      totalKg,
+      deliveredList: delivered,
+    };
+  }, [scopedDonations]);
+
   const urgentOrReview = useMemo(() => {
     return scopedDonations.filter(
       (d) =>
@@ -195,34 +219,38 @@ export function DonorDashboardPage() {
   return (
     <AppShell workspaceRole="donor">
       <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
-        <DemoBanner contextLabel="Donor intake and preliminary screening run locally against seeded session records. Replace mockPlatformService with Supabase + FastAPI adapters for production." />
+        {isDemo && (
+          <DemoBanner contextLabel="Demo workspace: listings and safety checks are running on local sample records in your browser." />
+        )}
 
         {/* Header & Primary Action */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-serif text-[32px] font-semibold leading-tight text-[var(--zw-ink)]">
-              {scopeAllDonors ? 'All donor institutions' : activeDonor.name}
+              {effectiveScopeAll ? 'All donor institutions' : activeDonor.name}
             </h1>
             <p className="mt-1 text-[14px] text-[var(--zw-ink-muted)]">
-              {scopeAllDonors
+              {effectiveScopeAll
                 ? 'Network-wide donor surplus ledger'
                 : `${activeDonor.institutionType} · ${activeDonor.addressLabel}`}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <label className="inline-flex items-center gap-2 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 py-2 text-[13px] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={scopeAllDonors}
-                onChange={(e) => setScopeAllDonors(e.target.checked)}
-                className="h-3.5 w-3.5 accent-[var(--zw-oxblood)]"
-              />
-              Show all network donors
-            </label>
+            {isDemo && (
+              <label className="inline-flex items-center gap-2 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 py-2 text-[13px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={scopeAllDonors}
+                  onChange={(e) => setScopeAllDonors(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[var(--zw-oxblood)]"
+                />
+                Show all network donors
+              </label>
+            )}
             <Button variant="primary" onClick={() => setCreateOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Create donation
+              Post surplus food
             </Button>
           </div>
         </div>
@@ -271,7 +299,7 @@ export function DonorDashboardPage() {
             <div className="flex items-center gap-2.5 text-[13.5px] text-[var(--zw-ink)]">
               <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--zw-review-fg)]" aria-hidden="true" />
               <span>
-                <strong>{urgentOrReview.length} listing(s)</strong> require coordinator review or have under 2 hours remaining.
+                <strong>{urgentOrReview.length} listing(s)</strong> need manual safety review or have under 2 hours remaining.
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -295,33 +323,102 @@ export function DonorDashboardPage() {
           </Panel>
         )}
 
-        {/* Main Operational Split: Listings + Contextual Side Inspector */}
+        {/* Workspace Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Tabs
+            value={tab}
+            onValueChange={setTab}
+            options={[
+              { value: 'active', label: 'Active', count: counts.active },
+              { value: 'review', label: 'Needs review', count: counts.review },
+              { value: 'history', label: 'History', count: counts.history },
+              { value: 'all', label: 'All', count: counts.all },
+              { value: 'impact', label: 'Impact' },
+            ]}
+          />
+
+          {tab !== 'impact' && (
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--zw-ink-muted)]" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Filter donor listings"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter by food or category…"
+                className="h-9 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] pl-9 pr-3 text-[13px]"
+              />
+            </div>
+          )}
+        </div>
+
+        {tab === 'impact' ? (
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Panel surface="paper" padding="lg">
+                <div className="text-[13px] text-[var(--zw-ink-muted)]">Delivered batches</div>
+                <div className="mt-1 font-serif text-[34px] font-semibold tabular-nums text-[var(--zw-ink)]">
+                  <NumberFlow value={impactSummary.deliveredCount} />
+                </div>
+                <p className="mt-1 text-[12.5px] text-[var(--zw-ink-muted)]">
+                  Surplus listings distributed or completed
+                </p>
+              </Panel>
+              <Panel surface="paper" padding="lg">
+                <div className="text-[13px] text-[var(--zw-ink-muted)]">Servings delivered</div>
+                <div className="mt-1 font-serif text-[34px] font-semibold tabular-nums text-[var(--zw-oxblood)]">
+                  <NumberFlow value={impactSummary.deliveredServings} />
+                </div>
+                <p className="mt-1 text-[12.5px] text-[var(--zw-ink-muted)]">
+                  Reached partner shelters and kitchens
+                </p>
+              </Panel>
+              <Panel surface="paper" padding="lg">
+                <div className="text-[13px] text-[var(--zw-ink-muted)]">Estimated food rescued</div>
+                <div className="mt-1 font-serif text-[34px] font-semibold tabular-nums text-[var(--zw-ink)]">
+                  <NumberFlow value={impactSummary.totalKg} /> kg
+                </div>
+                <p className="mt-1 text-[12.5px] text-[var(--zw-ink-muted)]">
+                  Across eligible donor postings
+                </p>
+              </Panel>
+            </div>
+
+            <Panel surface="paper" padding="lg" className="space-y-3">
+              <h2 className="font-serif text-[20px] font-semibold text-[var(--zw-ink)]">
+                Delivered donation ledger
+              </h2>
+              {impactSummary.deliveredList.length === 0 ? (
+                <EmptyState
+                  title="No completed deliveries yet"
+                  description="Once claimed food is collected and distributed by a partner NGO, completed batches appear here."
+                />
+              ) : (
+                <div className="space-y-2.5">
+                  {impactSummary.deliveredList.map((don) => (
+                    <div
+                      key={don.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)]/60 px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[14.5px] text-[var(--zw-ink)]">
+                          {don.title}
+                        </div>
+                        <div className="text-[12.5px] text-[var(--zw-ink-muted)]">
+                          {CATEGORY_LABELS[don.category]} · {don.totalServings} servings ·{' '}
+                          {formatQuantity(don.quantityValue, don.quantityUnit)}
+                        </div>
+                      </div>
+                      <DonationStatusBadge status={don.status} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Panel>
+          </div>
+        ) : (
         <div className="grid gap-5 lg:grid-cols-12 items-start">
           <div className="lg:col-span-7 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Tabs
-                value={tab}
-                onValueChange={setTab}
-                options={[
-                  { value: 'active', label: 'Active', count: counts.active },
-                  { value: 'review', label: 'Needs review', count: counts.review },
-                  { value: 'history', label: 'History', count: counts.history },
-                  { value: 'all', label: 'All', count: counts.all },
-                ]}
-              />
-
-              <div className="relative w-full sm:w-64">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--zw-ink-muted)]" aria-hidden="true" />
-                <input
-                  type="search"
-                  aria-label="Filter donor listings"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter by food or category…"
-                  className="h-9 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] pl-9 pr-3 text-[13px]"
-                />
-              </div>
-            </div>
 
             {filteredDonations.length === 0 ? (
               <EmptyState
@@ -369,7 +466,7 @@ export function DonorDashboardPage() {
                           </h3>
                           <p className="mt-0.5 text-[12.5px] text-[var(--zw-ink-muted)]">
                             {CATEGORY_LABELS[don.category]} · {formatQuantity(don.quantityValue, don.quantityUnit)}
-                            {scopeAllDonors && donorOrg ? ` · ${donorOrg.name}` : ''}
+                            {effectiveScopeAll && donorOrg ? ` · ${donorOrg.name}` : ''}
                           </p>
                         </div>
                         <DonationStatusBadge status={don.status} />
@@ -460,24 +557,24 @@ export function DonorDashboardPage() {
                   <p className="text-[var(--zw-ink-muted)]">{selectedDonation.handlingNotes}</p>
                 </div>
 
-                {/* Simulated coordinator review actions when requires_review */}
+                {/* Manual review actions when requires_review */}
                 {selectedDonation.status === 'requires_review' && (
                   <div className="rounded-[var(--zw-radius-control)] border border-[var(--zw-review-border)] bg-[var(--zw-review-bg)]/55 p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[13px] font-semibold text-[var(--zw-review-fg)]">
-                        Simulated coordinator review action
+                        Manual safety review action
                       </span>
-                      <Badge tone="review">Coordinator role (demo)</Badge>
+                      <Badge tone="review">Staff check</Badge>
                     </div>
                     <p className="text-[12.5px] text-[var(--zw-ink)]">
                       Verify core temperature and remaining transport window physically before releasing to the NGO feed.
                     </p>
                     <div>
-                      <label htmlFor="coordinator-review-note" className="block text-[12px] font-medium text-[var(--zw-ink)]">
+                      <label htmlFor="manual-review-note" className="block text-[12px] font-medium text-[var(--zw-ink)]">
                         Dock inspection note (optional)
                       </label>
                       <input
-                        id="coordinator-review-note"
+                        id="manual-review-note"
                         type="text"
                         value={reviewNotes}
                         onChange={(e) => setReviewNotes(e.target.value)}
@@ -493,7 +590,7 @@ export function DonorDashboardPage() {
                           await reviewFlaggedDonation({
                             donationId: selectedDonation.id,
                             decision: 'approve_to_available',
-                            reviewerName: `${activeDonor.contactName} (Coordinator)`,
+                            reviewerName: `${activeDonor.contactName} (Safety check)`,
                             notes:
                               reviewNotes.trim() ||
                               'Physical core temperature verified; cleared for NGO feed.',
@@ -512,7 +609,7 @@ export function DonorDashboardPage() {
                           await reviewFlaggedDonation({
                             donationId: selectedDonation.id,
                             decision: 'mark_ineligible',
-                            reviewerName: `${activeDonor.contactName} (Coordinator)`,
+                            reviewerName: `${activeDonor.contactName} (Safety check)`,
                             notes:
                               reviewNotes.trim() ||
                               'Withheld after manual temperature check.',
@@ -615,6 +712,7 @@ export function DonorDashboardPage() {
             )}
           </div>
         </div>
+        )}
       </div>
 
       {selectedDonation && (

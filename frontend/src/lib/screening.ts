@@ -92,7 +92,7 @@ export function evaluatePreliminaryScreening(
       ruleId: 'preparation_age',
       label: 'Elapsed holding time',
       status: 'warn',
-      detail: `Prepared ${ageHours.toFixed(1)}h ago (between ${threshold.eligibleMaxHours}h and ${threshold.reviewMaxHours}h). Requires coordinator review.`,
+      detail: `Prepared ${ageHours.toFixed(1)}h ago (between ${threshold.eligibleMaxHours}h and ${threshold.reviewMaxHours}h). Requires manual temperature review.`,
     });
   } else {
     rules.push({
@@ -137,7 +137,7 @@ export function evaluatePreliminaryScreening(
       ruleId: 'disclosure_completeness',
       label: 'Handling & packaging disclosure',
       status: 'warn',
-      detail: 'Handling notes are brief; a coordinator should confirm container sealing and reheating instructions.',
+      detail: 'Handling notes are brief; staff should confirm container sealing and reheating instructions.',
     });
   } else {
     rules.push({
@@ -159,7 +159,7 @@ export function evaluatePreliminaryScreening(
     summary = 'Marked ineligible under configured preliminary screening criteria.';
   } else if (hasWarn) {
     outcome = 'requires_review';
-    summary = 'Flagged for coordinator review before release to NGO feed.';
+    summary = 'Flagged for manual review before release to NGO feed.';
   }
 
   return {

@@ -1,44 +1,9 @@
 import { clsx } from 'clsx';
 import { AlertTriangle, Check, CircleDot } from 'lucide-react';
+import { DISPLAY_STAGE_STEPS, mapDonationStatusToDisplay } from '@/lib/lifecycle';
 import { formatDateTime } from '@/lib/format';
 import type { DonationStatus, StatusEvent } from '@/types/domain';
 import { DonationStatusBadge } from './Badge';
-
-const TRACK_STAGES: Array<{ key: DonationStatus; label: string }> = [
-  { key: 'created', label: 'Created' },
-  { key: 'screening', label: 'Screening' },
-  { key: 'available', label: 'Available' },
-  { key: 'allocated', label: 'Allocated' },
-  { key: 'pickup_scheduled', label: 'Pickup' },
-  { key: 'collected', label: 'Collected' },
-  { key: 'distributed', label: 'Distributed' },
-  { key: 'completed', label: 'Completed' },
-];
-
-const STAGE_ORDER: Record<DonationStatus, number> = {
-  created: 0,
-  screening: 1,
-  requires_review: 1,
-  ineligible: 1,
-  available: 2,
-  matched: 2,
-  allocated: 3,
-  pickup_scheduled: 4,
-  pickup_unsuccessful: 4,
-  collected: 5,
-  distributed: 6,
-  completed: 7,
-  cancelled: -1,
-  expired: -1,
-};
-
-const EXCEPTIONAL = new Set<DonationStatus>([
-  'requires_review',
-  'ineligible',
-  'cancelled',
-  'expired',
-  'pickup_unsuccessful',
-]);
 
 export function LifecycleTimeline({
   currentStatus,
@@ -47,8 +12,10 @@ export function LifecycleTimeline({
   currentStatus: DonationStatus;
   events: StatusEvent[];
 }) {
-  const activeIdx = STAGE_ORDER[currentStatus] ?? 0;
-  const isExceptional = EXCEPTIONAL.has(currentStatus);
+  const display = mapDonationStatusToDisplay(currentStatus);
+  const activeIdx = display.stepIndex;
+  const isTerminalInterrupt = activeIdx < 0;
+  const isAlert = Boolean(display.needsReview) || isTerminalInterrupt;
 
   return (
     <div className="space-y-4">
@@ -59,29 +26,29 @@ export function LifecycleTimeline({
         <DonationStatusBadge status={currentStatus} />
       </div>
 
-      {/* Horizontal compact milestone track */}
-      <ol className="grid grid-cols-4 sm:grid-cols-8 gap-1.5" aria-label="Donation lifecycle stages">
-        {TRACK_STAGES.map((stage, idx) => {
-          const isCompleted = !isExceptional && idx < activeIdx;
+      {/* Horizontal 4-stage milestone track */}
+      <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Donation lifecycle stages">
+        {DISPLAY_STAGE_STEPS.map((stage, idx) => {
+          const isCompleted = !isTerminalInterrupt && idx < activeIdx;
           const isCurrent = idx === activeIdx;
           return (
             <li
               key={stage.key}
               className={clsx(
-                'flex flex-col gap-1 rounded-[var(--zw-radius-control)] border px-2 py-2 text-[11px]',
-                isCurrent && isExceptional && 'border-[var(--zw-review-border)] bg-[var(--zw-review-bg)] text-[var(--zw-review-fg)]',
-                isCurrent && !isExceptional && 'border-[var(--zw-oxblood)] bg-[var(--zw-rose-wash)]/70 text-[var(--zw-oxblood)] font-semibold',
+                'flex flex-col gap-1 rounded-[var(--zw-radius-control)] border px-2.5 py-2 text-[12px]',
+                isCurrent && isAlert && 'border-[var(--zw-review-border)] bg-[var(--zw-review-bg)] text-[var(--zw-review-fg)] font-semibold',
+                isCurrent && !isAlert && 'border-[var(--zw-oxblood)] bg-[var(--zw-rose-wash)]/70 text-[var(--zw-oxblood)] font-semibold',
                 isCompleted && 'border-[var(--zw-success-border)] bg-[var(--zw-success-bg)]/60 text-[var(--zw-success-fg)]',
                 !isCurrent && !isCompleted && 'border-[var(--zw-border)] bg-[var(--zw-canvas)]/60 text-[var(--zw-ink-muted)]',
               )}
             >
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 {isCompleted ? (
-                  <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
-                ) : isCurrent && isExceptional ? (
-                  <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : isCurrent && isAlert ? (
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 ) : (
-                  <CircleDot className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <CircleDot className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 )}
                 <span className="truncate">{stage.label}</span>
               </div>

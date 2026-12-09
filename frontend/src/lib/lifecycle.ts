@@ -45,63 +45,63 @@ export const PRIMARY_LIFECYCLE_STAGES: Array<{
     label: 'Donation created',
     actor: 'Donor institution',
     summary: 'Surplus quantity, prep timestamp, storage mode, allergens, and pickup window submitted.',
-    backendOwner: 'Supabase Postgres (RLS insert)',
+    backendOwner: 'Intake record',
   },
   {
     status: 'screening',
     label: 'Preliminary screening',
     actor: 'Configured rule engine',
     summary: 'Deterministic threshold check flags listing as eligible for consideration, requires review, or ineligible.',
-    backendOwner: 'Postgres / Edge validation',
+    backendOwner: 'Safety rule engine',
   },
   {
     status: 'available',
     label: 'Available for redistribution',
     actor: 'Platform feed',
     summary: 'Eligible listings enter the real-time NGO discovery feed with remaining servings tracked.',
-    backendOwner: 'Supabase Realtime publication',
+    backendOwner: 'Live NGO discovery feed',
   },
   {
     status: 'matched',
     label: 'Matching & recommendation',
-    actor: 'Intelligence service',
+    actor: 'Matching engine',
     summary: 'Nearby NGOs receive explainable compatibility rankings factoring distance, time, capacity, and diet.',
-    backendOwner: 'FastAPI /v1/matching/recommend',
+    backendOwner: 'Compatibility scoring',
   },
   {
     status: 'allocated',
     label: 'Allocation or reservation',
     actor: 'Recipient NGO',
     summary: 'One or more NGOs reserve bounded servings; donation remainingServings decrements atomically.',
-    backendOwner: 'Postgres transactional RPC',
+    backendOwner: 'Atomic capacity reservation',
   },
   {
     status: 'pickup_scheduled',
     label: 'Pickup scheduled',
     actor: 'NGO logistics',
     summary: 'Courier, insulated transport mode, and pickup slot confirmed within the donor window.',
-    backendOwner: 'Supabase Postgres pickups table',
+    backendOwner: 'Pickup dispatch schedule',
   },
   {
     status: 'collected',
     label: 'Food collected',
     actor: 'Courier & donor',
     summary: 'Physical handoff completed only after human thermal, packaging, and allergen label verification.',
-    backendOwner: 'Supabase Postgres + verification log',
+    backendOwner: 'Handoff verification log',
   },
   {
     status: 'distributed',
     label: 'Food distributed',
     actor: 'Recipient NGO',
     summary: 'Collected servings reach community dining, pantry, or shelter service.',
-    backendOwner: 'Supabase Postgres distribution log',
+    backendOwner: 'Distribution confirmation',
   },
   {
     status: 'completed',
     label: 'Completed',
     actor: 'System ledger',
     summary: 'All allocated servings accounted for and aggregated into verified session metrics.',
-    backendOwner: 'Postgres ledger view',
+    backendOwner: 'Impact ledger summary',
   },
 ];
 
@@ -113,7 +113,7 @@ export const EXCEPTIONAL_LIFECYCLE_STATES: Array<{
   {
     status: 'requires_review',
     label: 'Requires review',
-    summary: 'Borderline holding duration, tight window, or incomplete disclosure paused for human coordinator sign-off.',
+    summary: 'Borderline holding duration, tight window, or incomplete disclosure paused for manual safety sign-off.',
   },
   {
     status: 'ineligible',
@@ -133,7 +133,7 @@ export const EXCEPTIONAL_LIFECYCLE_STATES: Array<{
   {
     status: 'cancelled',
     label: 'Cancelled',
-    summary: 'Withdrawn by the donor or coordinator prior to collection.',
+    summary: 'Withdrawn by the donor or reviewer prior to collection.',
   },
 ];
 
@@ -256,4 +256,68 @@ export function deriveDonationStatusFromAllocations(
     return 'pickup_scheduled';
   }
   return 'allocated';
+}
+
+export type DisplayStageKey =
+  | 'posted'
+  | 'claimed'
+  | 'picked_up'
+  | 'delivered'
+  | 'cancelled'
+  | 'expired';
+
+export interface DisplayStageMeta {
+  key: DisplayStageKey;
+  label: string;
+  needsReview?: boolean;
+  stepIndex: number; // 0..3 for main track, -1 for terminal cancelled/expired
+}
+
+export const DISPLAY_STAGE_STEPS: Array<{ key: DisplayStageKey; label: string }> = [
+  { key: 'posted', label: 'Posted' },
+  { key: 'claimed', label: 'Claimed' },
+  { key: 'picked_up', label: 'Picked up' },
+  { key: 'delivered', label: 'Delivered' },
+];
+
+export function mapDonationStatusToDisplay(status: DonationStatus): DisplayStageMeta {
+  switch (status) {
+    case 'created':
+    case 'screening':
+    case 'available':
+      return { key: 'posted', label: 'Posted', stepIndex: 0 };
+    case 'requires_review':
+      return { key: 'posted', label: 'Posted', needsReview: true, stepIndex: 0 };
+    case 'matched':
+    case 'allocated':
+    case 'pickup_scheduled':
+      return { key: 'claimed', label: 'Claimed', stepIndex: 1 };
+    case 'collected':
+      return { key: 'picked_up', label: 'Picked up', stepIndex: 2 };
+    case 'distributed':
+    case 'completed':
+      return { key: 'delivered', label: 'Delivered', stepIndex: 3 };
+    case 'expired':
+      return { key: 'expired', label: 'Expired', stepIndex: -1 };
+    case 'cancelled':
+    case 'ineligible':
+    case 'pickup_unsuccessful':
+      return { key: 'cancelled', label: 'Cancelled', stepIndex: -1 };
+  }
+}
+
+export function mapAllocationStatusToDisplay(status: AllocationStatus): DisplayStageMeta {
+  switch (status) {
+    case 'reserved':
+    case 'pickup_scheduled':
+      return { key: 'claimed', label: 'Claimed', stepIndex: 1 };
+    case 'collected':
+      return { key: 'picked_up', label: 'Picked up', stepIndex: 2 };
+    case 'distributed':
+    case 'completed':
+      return { key: 'delivered', label: 'Delivered', stepIndex: 3 };
+    case 'cancelled':
+    case 'pickup_unsuccessful':
+      return { key: 'cancelled', label: 'Cancelled', stepIndex: -1 };
+  }
 }

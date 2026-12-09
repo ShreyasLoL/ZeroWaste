@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import NumberFlow from '@number-flow/react';
 import {
   ArrowRight,
@@ -9,8 +9,10 @@ import {
   Truck,
 } from 'lucide-react';
 import { HeroMapRedistribution } from '@/components/graphics/HeroMapRedistribution';
+import { AuthDialog } from '@/components/layout/AuthDialog';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { Wordmark } from '@/components/layout/Wordmark';
+import type { OrganizationRole } from '@/types/domain';
 import { AllocationNetworkViz } from '@/components/visualization/AllocationNetworkViz';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -78,9 +80,15 @@ function useIsDesktop(): boolean {
 
 export function LandingPage() {
   useLiveExpiryMonitor();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isDesktop = useIsDesktop();
   const [selectedRouteIndex, setSelectedRouteIndex] = useState<number | null>(null);
   const [replayNonce, setReplayNonce] = useState(0);
+
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signup');
+  const [authRole, setAuthRole] = useState<OrganizationRole>('donor');
 
   const handleReplayStory = () => {
     setSelectedRouteIndex(null);
@@ -90,12 +98,36 @@ export function LandingPage() {
   const [selectedStageIdx, setSelectedStageIdx] = useState(3);
   const [selectedExceptionIdx, setSelectedExceptionIdx] = useState<number | null>(null);
 
+  const profile = usePlatformStore((s) => s.profile);
+  const enterDemoRole = usePlatformStore((s) => s.enterDemoRole);
   const donations = usePlatformStore((s) => s.donations);
   const allocations = usePlatformStore((s) => s.allocations);
   const getImpactSnapshot = usePlatformStore((s) => s.getImpactSnapshot);
   const impact = getImpactSnapshot();
   void donations;
   void allocations;
+
+  useEffect(() => {
+    if (searchParams.get('auth') === '1') {
+      const requestedMode = searchParams.get('mode') === 'signup' ? 'signup' : 'signin';
+      const requestedRole: OrganizationRole = searchParams.get('role') === 'ngo' ? 'ngo' : 'donor';
+      setAuthMode(requestedMode);
+      setAuthRole(requestedRole);
+      setAuthOpen(true);
+
+      const next = new URLSearchParams(searchParams);
+      next.delete('auth');
+      next.delete('mode');
+      next.delete('role');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const openRoleAuth = (mode: 'signin' | 'signup', role: OrganizationRole = 'donor') => {
+    setAuthMode(mode);
+    setAuthRole(role);
+    setAuthOpen(true);
+  };
 
   const activeStorage = STORAGE_WINDOWS.find((w) => w.id === selectedStorageId) ?? STORAGE_WINDOWS[0];
   const activeStage = PRIMARY_LIFECYCLE_STAGES[selectedStageIdx] ?? PRIMARY_LIFECYCLE_STAGES[0]!;
@@ -108,7 +140,7 @@ export function LandingPage() {
         Skip to main content
       </a>
 
-      <SiteHeader />
+      <SiteHeader onOpenAuth={(mode) => openRoleAuth(mode, 'donor')} />
 
       <main id="main-content">
         {/* HERO — Integrated editorial typography + Parchment Map Redistribution */}
@@ -142,18 +174,60 @@ export function LandingPage() {
                 ZeroWaste connects institutional kitchens, hostels, and event caterers with nearby NGOs through time-sensitive pickup coordination, preliminary screening rules, and transparent allocation matching.
               </p>
 
-              <div className="zw-hero-support-2 flex flex-wrap items-center gap-3 pt-2">
-                <Link to="/donor?new=1">
-                  <Button variant="primary" size="lg">
+              <div className="zw-hero-support-2 space-y-2.5 pt-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={() => {
+                      if (profile?.role === 'donor') {
+                        navigate('/donor?new=1');
+                      } else {
+                        openRoleAuth('signup', 'donor');
+                      }
+                    }}
+                  >
                     Donate food
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Button>
-                </Link>
-                <Link to="/ngo">
-                  <Button variant="secondary" size="lg">
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => {
+                      if (profile?.role === 'ngo') {
+                        navigate('/ngo');
+                      } else {
+                        openRoleAuth('signup', 'ngo');
+                      }
+                    }}
+                  >
                     Find available donations
                   </Button>
-                </Link>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--zw-ink-muted)]">
+                  <span>Explore immediately without an account:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      enterDemoRole('donor');
+                      navigate('/donor');
+                    }}
+                    className="rounded-full border border-[var(--zw-border-strong)] bg-[var(--zw-surface)]/85 px-3 py-1 text-[12.5px] font-medium text-[var(--zw-ink)] transition-colors hover:border-[var(--zw-oxblood)] hover:text-[var(--zw-oxblood)] cursor-pointer"
+                  >
+                    Try as restaurant
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      enterDemoRole('ngo');
+                      navigate('/ngo');
+                    }}
+                    className="rounded-full border border-[var(--zw-border-strong)] bg-[var(--zw-surface)]/85 px-3 py-1 text-[12.5px] font-medium text-[var(--zw-ink)] transition-colors hover:border-[var(--zw-oxblood)] hover:text-[var(--zw-oxblood)] cursor-pointer"
+                  >
+                    Try as NGO
+                  </button>
+                </div>
               </div>
 
               <div className="zw-hero-deco pt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--zw-border)]/80 text-[13px] text-[var(--zw-ink-muted)]">
@@ -252,7 +326,7 @@ export function LandingPage() {
                             width: `${((activeStorage.reviewMaxHours - activeStorage.eligibleHours) / activeStorage.scaleMaxHours) * 100}%`,
                           }}
                           className="h-full bg-[var(--zw-dusty-rose)] transition-[width] duration-220 ease-[var(--ease-out)]"
-                          title={`Coordinator review zone: ${activeStorage.eligibleHours}–${activeStorage.reviewMaxHours}h`}
+                          title={`Manual review zone: ${activeStorage.eligibleHours}–${activeStorage.reviewMaxHours}h`}
                         />
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-3 text-[12px] tabular-nums text-[var(--zw-ink-muted)]">
@@ -262,7 +336,7 @@ export function LandingPage() {
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <span className="h-2.5 w-2.5 rounded-sm bg-[var(--zw-dusty-rose)]" aria-hidden="true" />
-                          Requires coordinator review: {activeStorage.eligibleHours}–{activeStorage.reviewMaxHours}h
+                          Requires manual review: {activeStorage.eligibleHours}–{activeStorage.reviewMaxHours}h
                         </span>
                         <span>
                           &gt; {activeStorage.reviewMaxHours}h: Ineligible
@@ -379,9 +453,9 @@ export function LandingPage() {
                   )}
 
                   <div className="border-t border-[var(--zw-border)] pt-4 flex items-center justify-between text-[13px]">
-                    <span className="text-[var(--zw-ink-muted)]">System authority</span>
+                    <span className="text-[var(--zw-ink-muted)]">Verification check</span>
                     <span className="font-mono text-[12px] text-[var(--zw-ink)]">
-                      {activeException ? 'Supabase Postgres transition guard' : activeStage.backendOwner}
+                      {activeException ? 'Automated safety guard' : activeStage.backendOwner}
                     </span>
                   </div>
                 </Panel>
@@ -410,7 +484,7 @@ export function LandingPage() {
                     Structured intake with immediate preliminary screening.
                   </h3>
                   <p className="text-[15px] leading-[1.6] text-[var(--zw-ink-muted)]">
-                    Log batch weight, servings, preparation time, temperature controls, and allergens in under a minute. Flagged batches route to coordinator review before appearing on any NGO feed.
+                    Log batch weight, servings, preparation time, temperature controls, and allergens in under a minute. Flagged batches wait for manual review before appearing on any NGO feed.
                   </p>
                   <ul className="space-y-2 pt-2 text-[14px] text-[var(--zw-ink)]">
                     <li className="flex items-center justify-between border-b border-[var(--zw-border)]/70 pb-1.5">
@@ -429,12 +503,16 @@ export function LandingPage() {
                 </div>
 
                 <div>
-                  <Link to="/donor">
-                    <Button variant="primary">
-                      Open donor portal
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </Link>
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      enterDemoRole('donor');
+                      navigate('/donor');
+                    }}
+                  >
+                    Try as restaurant
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
                 </div>
               </Panel>
 
@@ -471,12 +549,16 @@ export function LandingPage() {
                 </div>
 
                 <div>
-                  <Link to="/ngo">
-                    <Button variant="secondary">
-                      Explore NGO feed
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </Link>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      enterDemoRole('ngo');
+                      navigate('/ngo');
+                    }}
+                  >
+                    Try as NGO
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
                 </div>
               </Panel>
             </div>
@@ -508,7 +590,7 @@ export function LandingPage() {
         </section>
 
         {/* SECTION 6 — Transparent Session Totals (no fabricated real-world claims) */}
-        <section className="border-b border-[var(--zw-border)] bg-[var(--zw-surface)]">
+        <section id="impact" className="border-b border-[var(--zw-border)] bg-[var(--zw-surface)]">
           <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 space-y-6">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h2 className="font-serif text-[28px] font-semibold text-[var(--zw-ink)]">
@@ -560,16 +642,26 @@ export function LandingPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Link to="/donor?new=1">
-                <Button variant="primary" size="lg">
-                  Create sample donation
-                </Button>
-              </Link>
-              <Link to="/ngo">
-                <Button variant="secondary" size="lg">
-                  Inspect NGO feed
-                </Button>
-              </Link>
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={() => {
+                  enterDemoRole('donor');
+                  navigate('/donor?new=1');
+                }}
+              >
+                Try as restaurant
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => {
+                  enterDemoRole('ngo');
+                  navigate('/ngo');
+                }}
+              >
+                Try as NGO
+              </Button>
             </div>
           </div>
         </section>
@@ -579,16 +671,36 @@ export function LandingPage() {
         <div className="mx-auto flex max-w-[1440px] flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4 py-8 sm:px-6 lg:px-10 text-[13px] text-[var(--zw-ink-muted)]">
           <div className="flex items-center gap-4">
             <Wordmark />
-            <span>Frontend product foundation · Simulated demonstration data</span>
+            <span>Surplus food redistribution network · Live &amp; demo modes</span>
           </div>
           <nav className="flex flex-wrap gap-5" aria-label="Footer navigation">
-            <Link to="/donor" className="hover:text-[var(--zw-ink)]">Donor portal</Link>
-            <Link to="/ngo" className="hover:text-[var(--zw-ink)]">NGO feed</Link>
-            <Link to="/intelligence" className="hover:text-[var(--zw-ink)]">Intelligence</Link>
+            <button
+              type="button"
+              onClick={() => openRoleAuth('signup', 'donor')}
+              className="hover:text-[var(--zw-ink)] cursor-pointer"
+            >
+              Register organization
+            </button>
+            <button
+              type="button"
+              onClick={() => openRoleAuth('signin', 'donor')}
+              className="hover:text-[var(--zw-ink)] cursor-pointer"
+            >
+              Sign in
+            </button>
+            <Link to="/intelligence" className="hover:text-[var(--zw-ink)]">How it works</Link>
             <Link to="/network-lab" className="hover:text-[var(--zw-ink)]">Network lab</Link>
           </nav>
         </div>
       </footer>
+
+      <AuthDialog
+        open={authOpen}
+        onOpenChange={setAuthOpen}
+        defaultMode={authMode}
+        defaultRole={authRole}
+        onAuthenticated={() => navigate('/app')}
+      />
     </div>
   );
 }

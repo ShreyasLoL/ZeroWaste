@@ -211,7 +211,7 @@ export function CreateDonationDialog({
           description: 'Eligible under preliminary screening rules and published to NGO feed.',
         });
       } else if (donation.status === 'requires_review') {
-        toast.warning(`"${donation.title}" flagged for coordinator review`, {
+        toast.warning(`"${donation.title}" flagged for manual review`, {
           description: 'Review holding duration or window before releasing to NGOs.',
         });
       } else {
