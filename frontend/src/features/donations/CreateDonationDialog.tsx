@@ -4,7 +4,10 @@ import { ArrowLeft, ArrowRight, Check, ImagePlus, Sparkles, X } from 'lucide-rea
 import { toast } from 'sonner';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
 import { analyzeSurplusIntake } from '@/lib/aiIntakeAssistant';
-import type { FoodVisionPrediction } from '@/lib/foodVisionModel';
+import {
+  preloadFoodVisionModel,
+  type FoodVisionPrediction,
+} from '@/lib/foodVisionModel';
 import { playSoundCue } from '@/lib/soundEngine';
 import {
   ALLERGEN_LABELS,
@@ -280,6 +283,7 @@ export function CreateDonationDialog({
         base64,
         mimeType: file.type || 'image/jpeg',
       });
+      preloadFoodVisionModel();
     };
     reader.readAsDataURL(file);
   };
@@ -418,7 +422,14 @@ export function CreateDonationDialog({
                     {aiImageName ? 'Change tray photo' : 'Attach tray photo'}
                   </button>
                   {aiImageName && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--zw-border)] bg-[var(--zw-surface)] px-2.5 py-0.5 text-[11.5px] text-[var(--zw-ink)]">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--zw-border)] bg-[var(--zw-surface)] py-0.5 pl-1 pr-2.5 text-[11.5px] text-[var(--zw-ink)]">
+                      {aiImageData && (
+                        <img
+                          src={`data:${aiImageData.mimeType};base64,${aiImageData.base64}`}
+                          alt=""
+                          className="h-5 w-5 shrink-0 rounded-full object-cover"
+                        />
+                      )}
                       <span className="max-w-[140px] truncate">{aiImageName}</span>
                       <button
                         type="button"
@@ -445,7 +456,7 @@ export function CreateDonationDialog({
                   disabled={!aiNote.trim() && !aiImageData}
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  Extract details
+                  {aiRunning ? 'Analyzing…' : 'Extract details'}
                 </Button>
               </div>
 

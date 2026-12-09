@@ -163,15 +163,44 @@ export function interpretVisionLogits(
 async function getVisionSession(): Promise<import('onnxruntime-web').InferenceSession> {
   if (!cachedSessionPromise) {
     cachedSessionPromise = (async () => {
-      const ort = await import('onnxruntime-web/wasm');
-      ort.env.wasm.wasmPaths = '/ort/';
+      const [ort, wasmRes, modelRes] = await Promise.all([
+        import('onnxruntime-web/wasm'),
+        fetch('/ort/ort-wasm-simd-threaded.wasm'),
+        fetch(visionMeta.onnxPath || '/models/food_vision_v1.onnx'),
+      ]);
+      if (!wasmRes.ok) {
+        throw new Error(`Failed to fetch ONNX WASM runtime (${wasmRes.status}).`);
+      }
+      if (!modelRes.ok) {
+        throw new Error(`Failed to fetch Food Vision ONNX model (${modelRes.status}).`);
+      }
+      const [wasmBuf, modelBuf] = await Promise.all([
+        wasmRes.arrayBuffer(),
+        modelRes.arrayBuffer(),
+      ]);
+
+      ort.env.wasm.wasmBinary = new Uint8Array(wasmBuf);
       ort.env.wasm.numThreads = 1;
-      return ort.InferenceSession.create(visionMeta.onnxPath || '/models/food_vision_v1.onnx', {
+      ort.env.wasm.proxy = false;
+      ort.env.wasm.initTimeout = 10_000;
+
+      return ort.InferenceSession.create(new Uint8Array(modelBuf), {
         executionProviders: ['wasm'],
       });
-    })();
+    })().catch((err) => {
+      cachedSessionPromise = null;
+      throw err;
+    });
   }
   return cachedSessionPromise;
+}
+
+/**
+ * Starts warming up the WASM runtime and ONNX model in the background so clicks stay snappy.
+ */
+export function preloadFoodVisionModel(): void {
+  if (typeof window === 'undefined') return;
+  void getVisionSession().catch(() => undefined);
 }
 
 async function preprocessImageToTensorData(
@@ -228,25 +257,41 @@ export async function classifyFoodImageFile(
   dataUrlOrBase64: string,
   mimeType = 'image/jpeg',
 ): Promise<FoodVisionPrediction> {
-  const start = performance.now();
-  const [ort, session, tensorData] = await Promise.all([
-    import('onnxruntime-web/wasm'),
-    getVisionSession(),
-    preprocessImageToTensorData(dataUrlOrBase64, mimeType),
-  ]);
+  const runInference = async (): Promise<FoodVisionPrediction> => {
+    const start = performance.now();
+    const [ort, session, tensorData] = await Promise.all([
+      import('onnxruntime-web/wasm'),
+      getVisionSession(),
+      preprocessImageToTensorData(dataUrlOrBase64, mimeType),
+    ]);
 
-  const inputTensor = new ort.Tensor('float32', tensorData, [1, 3, 224, 224]);
-  const outputs = await session.run({ image: inputTensor });
-  const catData = Array.from((outputs.category_logits?.data as Float32Array) ?? []);
-  const freshData = (outputs.freshness_logit?.data as Float32Array | undefined)?.[0] ?? 0;
+    const inputTensor = new ort.Tensor('float32', tensorData, [1, 3, 224, 224]);
+    const outputs = await session.run({ image: inputTensor });
+    const catData = Array.from((outputs.category_logits?.data as Float32Array) ?? []);
+    const freshData = (outputs.freshness_logit?.data as Float32Array | undefined)?.[0] ?? 0;
 
-  const interpreted = interpretVisionLogits(catData, freshData);
-  return {
-    ...interpreted,
-    inferenceMs: Math.max(1, Math.round(performance.now() - start)),
-    modelVersion: visionMeta.version,
-    gpuTrainedOn: visionMeta.gpuName,
+    const interpreted = interpretVisionLogits(catData, freshData);
+    return {
+      ...interpreted,
+      inferenceMs: Math.max(1, Math.round(performance.now() - start)),
+      modelVersion: visionMeta.version,
+      gpuTrainedOn: visionMeta.gpuName,
+    };
   };
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      runInference(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error('On-device Vision CNN timed out after 15 seconds.'));
+        }, 15_000);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 export function getFoodVisionMetadata(): FoodVisionMetadata {

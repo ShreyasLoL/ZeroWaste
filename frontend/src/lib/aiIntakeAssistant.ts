@@ -326,9 +326,25 @@ function normalizeRemotePayload(raw: Record<string, unknown>): AiIntakeResult {
   };
 }
 
+let remoteEdgeUnavailable = false;
+
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms} ms.`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 /**
- * Invokes Gemini 2.5 Flash (via Supabase Edge Function `ai-intake` when configured),
- * gracefully falling back to deterministic local NLP extraction so demo mode always works.
+ * Runs the Colab-trained on-device ONNX Vision CNN first whenever a tray photo is attached
+ * (zero network upload), and uses Gemini / local kitchen NLP for text-only notes.
  */
 export async function analyzeSurplusIntake(input: AiIntakeRequest): Promise<AiIntakeResult> {
   const note = input.note?.trim() ?? '';
@@ -336,63 +352,6 @@ export async function analyzeSurplusIntake(input: AiIntakeRequest): Promise<AiIn
 
   if (!note && !hasImage) {
     throw new Error('Enter a kitchen description or upload a food tray photo first.');
-  }
-
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase.functions.invoke('ai-intake', {
-        body: {
-          note,
-          imageBase64: input.imageBase64,
-          imageMimeType: input.imageMimeType ?? 'image/jpeg',
-        },
-      });
-      if (!error && data && typeof data === 'object' && !('error' in data)) {
-        return normalizeRemotePayload(data as Record<string, unknown>);
-      }
-    } catch {
-      // Fall through cleanly to direct Gemini key or local NLP fallback
-    }
-  }
-
-  const directKey = import.meta.env.VITE_GEMINI_API_KEY as string | undefined;
-  if (directKey && directKey.trim()) {
-    try {
-      const parts: Array<Record<string, unknown>> = [
-        {
-          text: `Extract structured ZeroWaste donation JSON (keys: title, category [cooked_meals|bakery_pastry|fresh_produce|packaged_dry|dairy_chilled], quantityValue, quantityUnit [kg|trays|portions|boxes], totalServings, storageCondition [hot_held_above_60c|refrigerated_below_5c|ambient_dry|frozen_below_minus18c], preparedHoursAgo, allergens [gluten|dairy|nuts|soy|eggs|sesame|shellfish], dietaryTags [vegetarian|vegan|halal_friendly|jain_friendly|gluten_free], handlingNotes, visualFreshnessNote, confidence) from: ${note || '(food tray image)'}`,
-        },
-      ];
-      if (input.imageBase64) {
-        parts.push({
-          inline_data: {
-            mime_type: input.imageMimeType ?? 'image/jpeg',
-            data: input.imageBase64,
-          },
-        });
-      }
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(directKey.trim())}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
-          }),
-        },
-      );
-      if (res.ok) {
-        const body = (await res.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const rawText = body.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
-        const parsed = JSON.parse(rawText) as Record<string, unknown>;
-        return normalizeRemotePayload(parsed);
-      }
-    } catch {
-      // Fall through cleanly to local NLP fallback
-    }
   }
 
   if (hasImage && input.imageBase64) {
@@ -437,10 +396,75 @@ export async function analyzeSurplusIntake(input: AiIntakeRequest): Promise<AiIn
             : [],
         disclaimer: DEFAULT_DISCLAIMER,
       };
-    } catch {
-      // Fall through cleanly if browser WASM is unavailable (e.g. headless jsdom)
+    } catch (err) {
+      console.warn('[ZeroWaste Vision CNN]', err);
+      const reason = err instanceof Error ? err.message : 'WASM runtime error';
+      const fallback = extractSurplusFromTextLocal(note, true);
+      return {
+        ...fallback,
+        warnings: [
+          `On-device Vision CNN unavailable (${reason}) — extracted fields from your kitchen note.`,
+        ],
+      };
     }
   }
 
-  return extractSurplusFromTextLocal(note, hasImage);
+  if (isSupabaseConfigured && supabase && !remoteEdgeUnavailable) {
+    try {
+      const { data, error } = await withTimeout(
+        supabase.functions.invoke('ai-intake', {
+          body: { note },
+        }),
+        3_500,
+        'Supabase ai-intake',
+      );
+      if (!error && data && typeof data === 'object' && !('error' in data)) {
+        return normalizeRemotePayload(data as Record<string, unknown>);
+      }
+      remoteEdgeUnavailable = true;
+    } catch {
+      remoteEdgeUnavailable = true;
+    }
+  }
+
+  const directKey = import.meta.env.VITE_GEMINI_API_KEY as string | undefined;
+  if (directKey && directKey.trim()) {
+    try {
+      const res = await withTimeout(
+        fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(directKey.trim())}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    {
+                      text: `Extract structured ZeroWaste donation JSON (keys: title, category [cooked_meals|bakery_pastry|fresh_produce|packaged_dry|dairy_chilled], quantityValue, quantityUnit [kg|trays|portions|boxes], totalServings, storageCondition [hot_held_above_60c|refrigerated_below_5c|ambient_dry|frozen_below_minus18c], preparedHoursAgo, allergens [gluten|dairy|nuts|soy|eggs|sesame|shellfish], dietaryTags [vegetarian|vegan|halal_friendly|jain_friendly|gluten_free], handlingNotes, visualFreshnessNote, confidence) from: ${note}`,
+                    },
+                  ],
+                },
+              ],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+            }),
+          },
+        ),
+        5_000,
+        'Gemini API',
+      );
+      if (res.ok) {
+        const body = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = body.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
+        const parsed = JSON.parse(rawText) as Record<string, unknown>;
+        return normalizeRemotePayload(parsed);
+      }
+    } catch {
+      // Fall through cleanly to local NLP fallback
+    }
+  }
+
+  return extractSurplusFromTextLocal(note, false);
 }
