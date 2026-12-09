@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { extractSurplusFromTextLocal } from '@/lib/aiIntakeAssistant';
 import {
+  getFoodVisionMetadata,
+  interpretVisionLogits,
+} from '@/lib/foodVisionModel';
+import {
   getSpoilageModelMetadata,
   predictDonationExpiryRisk,
 } from '@/lib/spoilageRiskModel';
@@ -83,5 +87,35 @@ describe('ZeroWaste AI & ML subsystems', () => {
     expect(res.allergens).toContain('dairy');
     expect(res.warnings.length).toBeGreaterThan(0);
     expect(res.visualFreshnessNote).toBeTruthy();
+  });
+
+  it('exposes real L4-trained Vision CNN metadata over Food-101 and fruit_quality', () => {
+    const vMeta = getFoodVisionMetadata();
+    expect(vMeta.modelSizeMb).toBeLessThan(10);
+    expect(vMeta.datasets.categoryDataset).toBe('ethz/food101');
+    expect(vMeta.datasets.freshnessDataset).toBe('Genius-Society/fruit_quality');
+    expect(vMeta.metrics.categoryAccuracy).toBeGreaterThan(0.85);
+    expect(vMeta.metrics.freshnessRocAuc).toBeGreaterThan(0.95);
+  });
+
+  it('interprets Vision CNN logits into category confidence, storage hints, and freshness tiers', () => {
+    const freshCooked = interpretVisionLogits([4.5, 0.2, 0.1, -0.5], 4.0);
+    expect(freshCooked.predictedCategory).toBe('cooked_meals');
+    expect(freshCooked.suggestedStorage).toBe('hot_held_above_60c');
+    expect(freshCooked.freshnessStatus).toBe('visually_fresh');
+    expect(freshCooked.freshnessScorePct).toBeGreaterThanOrEqual(75);
+    expect(freshCooked.topCategories.length).toBe(3);
+
+    const borderline = interpretVisionLogits([0.1, 3.8, 0.0, -0.2], 0.2);
+    expect(borderline.predictedCategory).toBe('bakery_pastry');
+    expect(borderline.suggestedAllergens).toContain('gluten');
+    expect(borderline.freshnessStatus).toBe('inspect_closely');
+
+    const spoiledDairy = interpretVisionLogits([-1.0, 0.1, 0.2, 4.2], -3.0);
+    expect(spoiledDairy.predictedCategory).toBe('dairy_chilled');
+    expect(spoiledDairy.suggestedAllergens).toContain('dairy');
+    expect(spoiledDairy.suggestedStorage).toBe('refrigerated_below_5c');
+    expect(spoiledDairy.freshnessStatus).toBe('spoilage_concern');
+    expect(spoiledDairy.visualFreshnessNote).toMatch(/spoilage warning/i);
   });
 });
