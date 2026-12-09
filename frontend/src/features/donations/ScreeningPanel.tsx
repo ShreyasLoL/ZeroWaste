@@ -7,14 +7,22 @@ import { formatDateTime } from '@/lib/format';
 export function ScreeningPanel({
   screening,
   compact = false,
+  variant = 'card',
 }: {
   screening: ScreeningAssessment;
   compact?: boolean;
+  variant?: 'card' | 'inline';
 }) {
   return (
-    <div className="space-y-3 rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)]/65 p-4">
+    <section
+      className={
+        variant === 'inline'
+          ? 'border-t border-[var(--zw-border)] pt-5 space-y-3'
+          : 'space-y-3 rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-canvas)]/65 p-4'
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[13px] font-semibold text-[var(--zw-ink)]">
+        <span className="text-[13.5px] font-semibold text-[var(--zw-ink)]">
           Preliminary screening assessment
         </span>
         <ScreeningOutcomeBadge outcome={screening.outcome} />
@@ -57,10 +65,10 @@ export function ScreeningPanel({
         </div>
       )}
 
-      <p className="border-t border-[var(--zw-border)] pt-2.5 text-[11.5px] leading-[1.5] text-[var(--zw-ink-muted)]">
+      <p className="pt-1 text-[11.5px] leading-[1.5] text-[var(--zw-ink-muted)]">
         <strong className="font-semibold text-[var(--zw-ink)]">Safety boundary:</strong>{' '}
         {screening.disclaimer} Checked {formatDateTime(screening.evaluatedAt)}.
       </p>
-    </div>
+    </section>
   );
 }
