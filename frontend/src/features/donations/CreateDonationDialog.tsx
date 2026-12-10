@@ -39,6 +39,7 @@ interface CreateDonationDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   donor: Organization;
+  initialTemplate?: Donation | null;
   onCreated?: (donation: Donation) => void;
 }
 
@@ -105,6 +106,7 @@ export function CreateDonationDialog({
   open,
   onOpenChange,
   donor,
+  initialTemplate = null,
   onCreated,
 }: CreateDonationDialogProps) {
   const createDonation = usePlatformStore((s) => s.createDonation);
@@ -124,6 +126,7 @@ export function CreateDonationDialog({
   const [aiNote, setAiNote] = useState('');
   const [aiImageName, setAiImageName] = useState<string | null>(null);
   const [aiImageData, setAiImageData] = useState<{ base64: string; mimeType: string } | null>(null);
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const [aiRunning, setAiRunning] = useState(false);
   const [pendingAiResult, setPendingAiResult] = useState<AiIntakeResult | null>(null);
   const [aiApplied, setAiApplied] = useState(false);
@@ -165,39 +168,57 @@ export function CreateDonationDialog({
   const pickupEndRef = useRef<HTMLInputElement | null>(null);
   const expiresRef = useRef<HTMLInputElement | null>(null);
 
-  const resetDefaults = useCallback(() => {
-    const t = Date.now();
-    setStep(1);
-    setTitle('');
-    setCategory('cooked_meals');
-    setQuantityValue('15');
-    setQuantityUnit('kg');
-    setTotalServings('50');
-    setServingsManual(false);
-    setDietaryTags(['vegetarian']);
-    setPreparedAt(toDatetimeLocalValue(new Date(t - 45 * 60_000).toISOString()));
-    setStorageCondition('hot_held_above_60c');
-    setAllergens([]);
-    setHandlingNotes(DEFAULT_HANDLING_BY_STORAGE.hot_held_above_60c);
-    setLocationLabel(donor.addressLabel);
-    setPickupStart(toDatetimeLocalValue(new Date(t + 15 * 60_000).toISOString()));
-    setPickupEnd(toDatetimeLocalValue(new Date(t + 2.5 * 3_600_000).toISOString()));
-    setExpiresAt(toDatetimeLocalValue(new Date(t + 3 * 3_600_000).toISOString()));
-    setFieldErrors({});
-    setAiNote('');
-    setAiImageName(null);
-    setAiImageData(null);
-    setAiRunning(false);
-    setPendingAiResult(null);
-    setAiApplied(false);
-    setAiFeedback(null);
-  }, [donor.addressLabel]);
+  const resetDefaults = useCallback(
+    (template?: Donation | null) => {
+      const t = Date.now();
+      setStep(1);
+      if (template) {
+        setTitle(template.title);
+        setCategory(template.category);
+        setQuantityValue(String(template.quantityValue));
+        setQuantityUnit(template.quantityUnit);
+        setTotalServings(String(template.totalServings));
+        setServingsManual(true);
+        setDietaryTags(template.dietaryTags.slice());
+        setStorageCondition(template.storageCondition);
+        setAllergens(template.allergens.slice());
+        setHandlingNotes(template.handlingNotes);
+        setLocationLabel(template.locationLabel || donor.addressLabel);
+      } else {
+        setTitle('');
+        setCategory('cooked_meals');
+        setQuantityValue('15');
+        setQuantityUnit('kg');
+        setTotalServings('50');
+        setServingsManual(false);
+        setDietaryTags(['vegetarian']);
+        setStorageCondition('hot_held_above_60c');
+        setAllergens([]);
+        setHandlingNotes(DEFAULT_HANDLING_BY_STORAGE.hot_held_above_60c);
+        setLocationLabel(donor.addressLabel);
+      }
+      setPreparedAt(toDatetimeLocalValue(new Date(t - 45 * 60_000).toISOString()));
+      setPickupStart(toDatetimeLocalValue(new Date(t + 15 * 60_000).toISOString()));
+      setPickupEnd(toDatetimeLocalValue(new Date(t + 2.5 * 3_600_000).toISOString()));
+      setExpiresAt(toDatetimeLocalValue(new Date(t + 3 * 3_600_000).toISOString()));
+      setFieldErrors({});
+      setAiNote('');
+      setAiImageName(null);
+      setAiImageData(null);
+      setIsDraggingPhoto(false);
+      setAiRunning(false);
+      setPendingAiResult(null);
+      setAiApplied(false);
+      setAiFeedback(null);
+    },
+    [donor.addressLabel],
+  );
 
   useEffect(() => {
     if (open) {
-      resetDefaults();
+      resetDefaults(initialTemplate);
     }
-  }, [open, donor.id, resetDefaults]);
+  }, [open, donor.id, initialTemplate, resetDefaults]);
 
   const livePreviewScreening = useMemo(() => {
     const safeIso = (val: string, fallbackOffsetMs: number) => {
@@ -329,9 +350,11 @@ export function CreateDonationDialog({
     setDietaryTags((prev) => (prev.includes(item) ? prev.filter((t) => t !== item) : [...prev, item]));
   };
 
-  const handleAiPhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const loadPhotoFile = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select a JPEG, PNG, or WebP food photo.');
+      return;
+    }
     if (file.size > 4 * 1024 * 1024) {
       toast.error('Please pick a photo smaller than 4 MB.');
       return;
@@ -349,6 +372,12 @@ export function CreateDonationDialog({
       preloadFoodVisionModel();
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleAiPhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    loadPhotoFile(file);
   };
 
   const buildEngineLabel = (result: AiIntakeResult) =>
@@ -530,12 +559,43 @@ export function CreateDonationDialog({
       <form onSubmit={handleSubmit} className="space-y-4">
         {step === 1 && (
           <div className="space-y-4">
+            {initialTemplate && (
+              <p className="rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-canvas)] px-3 py-1.5 text-[12px] text-[var(--zw-ink-muted)]">
+                Prefilled from previous batch — verify quantities and times.
+              </p>
+            )}
+
             {/* Optional AI Quick-Fill (kitchen note or food tray photo) */}
-            <div className="rounded-[var(--zw-radius-card)] border border-[var(--zw-dusty-rose)]/70 bg-[var(--zw-rose-wash)]/30 p-3 space-y-2.5">
-              <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--zw-oxblood)]">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Quick-Fill
-              </span>
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingPhoto(true);
+              }}
+              onDragLeave={() => setIsDraggingPhoto(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingPhoto(false);
+                const dropped = e.dataTransfer.files?.[0];
+                if (dropped) loadPhotoFile(dropped);
+              }}
+              className={clsx(
+                'rounded-[var(--zw-radius-card)] border p-3 space-y-2.5 transition-[border-color,background-color] duration-150',
+                isDraggingPhoto
+                  ? 'border-dashed border-[var(--zw-oxblood)] bg-[var(--zw-rose-wash)]/55'
+                  : 'border-[var(--zw-dusty-rose)]/70 bg-[var(--zw-rose-wash)]/30',
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--zw-oxblood)]">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Quick-Fill
+                </span>
+                {isDraggingPhoto && (
+                  <span className="text-[11.5px] font-medium text-[var(--zw-oxblood)]">
+                    Drop tray photo to analyze
+                  </span>
+                )}
+              </div>
 
               <label htmlFor="ai-intake-note" className="sr-only">
                 Describe surplus food batch for AI extraction
@@ -588,15 +648,15 @@ export function CreateDonationDialog({
                     {aiImageName ? 'Change photo' : 'Add photo'}
                   </button>
                   {aiImageName && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--zw-border)] bg-[var(--zw-surface)] py-0.5 pl-1 pr-2.5 text-[11.5px] text-[var(--zw-ink)]">
+                    <div className="inline-flex items-center gap-2 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] p-1 pr-2 text-[11.5px] text-[var(--zw-ink)]">
                       {aiImageData && (
                         <img
                           src={`data:${aiImageData.mimeType};base64,${aiImageData.base64}`}
-                          alt=""
-                          className="h-5 w-5 shrink-0 rounded-full object-cover"
+                          alt={aiImageName}
+                          className="h-14 w-14 shrink-0 rounded-[calc(var(--zw-radius-control)-2px)] border border-[var(--zw-border)] object-cover"
                         />
                       )}
-                      <span className="max-w-[140px] truncate">{aiImageName}</span>
+                      <span className="max-w-[140px] truncate font-medium">{aiImageName}</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -605,11 +665,11 @@ export function CreateDonationDialog({
                           if (aiFileInputRef.current) aiFileInputRef.current.value = '';
                         }}
                         aria-label="Remove attached photo"
-                        className="text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)] cursor-pointer"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--zw-ink-muted)] hover:bg-[var(--zw-canvas)] hover:text-[var(--zw-ink)] cursor-pointer"
                       >
-                        <X className="h-3 w-3" aria-hidden="true" />
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
-                    </span>
+                    </div>
                   )}
                 </div>
 
@@ -634,7 +694,9 @@ export function CreateDonationDialog({
                     </span>
                     <span className="text-[var(--zw-ink-muted)]">
                       {aiFeedback.visionPrediction
-                        ? `${aiFeedback.visionPrediction.inferenceMs} ms on-device · Confirm below`
+                        ? aiFeedback.visionPrediction.ttaViews
+                          ? `${aiFeedback.visionPrediction.ttaViews}-view TTA · ${aiFeedback.visionPrediction.inferenceMs} ms`
+                          : `${aiFeedback.visionPrediction.inferenceMs} ms on-device`
                         : 'Confirm below to fill form'}
                     </span>
                   </div>
@@ -663,6 +725,11 @@ export function CreateDonationDialog({
                               : `Visually fresh · ${aiFeedback.visionPrediction.freshnessScorePct}%`}
                         </Badge>
                       </div>
+                      {aiFeedback.visionPrediction.isLowConfidence && (
+                        <p className="text-[11.5px] font-medium text-[var(--zw-review-fg)]">
+                          Low visual certainty — pick a closer match below or edit the note.
+                        </p>
+                      )}
                       {aiFeedback.visionPrediction.topDishes.length > 1 && (
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--zw-ink-muted)]">
                           <span>Switch match:</span>

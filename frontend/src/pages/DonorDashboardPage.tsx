@@ -7,6 +7,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
+  Copy,
   Plus,
   Search,
   ShieldAlert,
@@ -26,9 +27,15 @@ import { Panel } from '@/components/ui/Panel';
 import { Tabs } from '@/components/ui/Tabs';
 import { CreateDonationDialog } from '@/features/donations/CreateDonationDialog';
 import { ScreeningPanel } from '@/features/donations/ScreeningPanel';
+import { ExpiryRiskCard } from '@/features/matching/ExpiryRiskCard';
 import { CollectionVerificationDialog } from '@/features/pickups/CollectionVerificationDialog';
 import { useLiveExpiryMonitor } from '@/hooks/useLiveClock';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
+import { computeRecommendationsForNgo } from '@/lib/matching';
+import {
+  predictDonationExpiryRisk,
+  type ExpiryRiskPrediction,
+} from '@/lib/spoilageRiskModel';
 import {
   ALLERGEN_LABELS,
   CATEGORY_LABELS,
@@ -83,7 +90,9 @@ export function DonorDashboardPage() {
     organizations.find((o) => o.role === 'donor')!;
 
   const [createOpen, setCreateOpen] = useState(searchParams.get('new') === '1');
+  const [duplicateTemplate, setDuplicateTemplate] = useState<Donation | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'newest' | 'urgent' | 'risk'>('newest');
   const [scopeAllDonors, setScopeAllDonors] = useState(false);
   const effectiveScopeAll = isDemo && scopeAllDonors;
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -131,8 +140,23 @@ export function DonorDashboardPage() {
     return { active, review, history, all: scopedDonations.length };
   }, [scopedDonations]);
 
+  const ngoOrganizations = useMemo(
+    () => organizations.filter((o) => o.role === 'ngo'),
+    [organizations],
+  );
+
+  const expiryRisksByDonationId = useMemo(() => {
+    const map = new Map<string, ExpiryRiskPrediction>();
+    for (const don of scopedDonations) {
+      if (!ACTIVE_STATUSES.has(don.status) || don.remainingServings <= 0) continue;
+      const donorOrg = organizations.find((o) => o.id === don.donorId);
+      map.set(don.id, predictDonationExpiryRisk(don, donorOrg, ngoOrganizations, nowMs));
+    }
+    return map;
+  }, [scopedDonations, organizations, ngoOrganizations, nowMs]);
+
   const filteredDonations = useMemo(() => {
-    return scopedDonations.filter((d) => {
+    const filtered = scopedDonations.filter((d) => {
       if (tab === 'active' && !ACTIVE_STATUSES.has(d.status)) return false;
       if (tab === 'review' && d.status !== 'requires_review') return false;
       if (tab === 'history' && !HISTORY_STATUSES.has(d.status)) return false;
@@ -144,13 +168,58 @@ export function DonorDashboardPage() {
       }
       return true;
     });
-  }, [scopedDonations, tab, searchQuery]);
+
+    if (sortBy === 'newest') return filtered;
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'urgent') {
+        return new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime();
+      }
+      const riskA = expiryRisksByDonationId.get(a.id)?.riskPct ?? -1;
+      const riskB = expiryRisksByDonationId.get(b.id)?.riskPct ?? -1;
+      return riskB - riskA;
+    });
+  }, [scopedDonations, tab, searchQuery, sortBy, expiryRisksByDonationId]);
 
   const selectedDonation =
     filteredDonations.find((d) => d.id === selectedId) ??
     scopedDonations.find((d) => d.id === selectedId) ??
     filteredDonations[0] ??
     null;
+
+  const selectedRisk =
+    selectedDonation && ACTIVE_STATUSES.has(selectedDonation.status) && selectedDonation.remainingServings > 0
+      ? expiryRisksByDonationId.get(selectedDonation.id) ?? null
+      : null;
+
+  const selectedNearbyNgos = useMemo(() => {
+    if (
+      !selectedDonation ||
+      !ACTIVE_STATUSES.has(selectedDonation.status) ||
+      selectedDonation.remainingServings <= 0 ||
+      selectedDonation.screening.outcome !== 'eligible_for_consideration'
+    ) {
+      return null;
+    }
+    let count = 0;
+    let minDistanceKm = Number.POSITIVE_INFINITY;
+    for (const ngo of ngoOrganizations) {
+      const recs = computeRecommendationsForNgo(
+        ngo,
+        [selectedDonation],
+        organizations,
+        allocations,
+        nowMs,
+      );
+      if (recs.length > 0) {
+        count += 1;
+        minDistanceKm = Math.min(minDistanceKm, recs[0]!.schematicDistanceKm);
+      }
+    }
+    return {
+      count,
+      nearestKm: Number.isFinite(minDistanceKm) ? minDistanceKm : null,
+    };
+  }, [selectedDonation, ngoOrganizations, organizations, allocations, nowMs]);
 
   const metrics = useMemo(() => {
     const activeList = scopedDonations.filter((d) => ACTIVE_STATUSES.has(d.status));
@@ -248,7 +317,13 @@ export function DonorDashboardPage() {
                 Show all network donors
               </label>
             )}
-            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setDuplicateTemplate(null);
+                setCreateOpen(true);
+              }}
+            >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Post surplus food
             </Button>
@@ -334,50 +409,53 @@ export function DonorDashboardPage() {
           />
 
           {tab !== 'impact' && (
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--zw-ink-muted)]" aria-hidden="true" />
-              <input
-                type="search"
-                aria-label="Filter donor listings"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter by food or category…"
-                className="h-9 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] pl-9 pr-3 text-[13px]"
-              />
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:w-60">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--zw-ink-muted)]" aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="Filter donor listings"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter by food or category…"
+                  className="h-9 w-full rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] pl-9 pr-3 text-[13px]"
+                />
+              </div>
+              <select
+                aria-label="Sort donor listings"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'newest' | 'urgent' | 'risk')}
+                className="h-9 rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] px-3 text-[13px] text-[var(--zw-ink)]"
+              >
+                <option value="newest">Newest</option>
+                <option value="urgent">Expiring soon</option>
+                <option value="risk">Highest risk</option>
+              </select>
             </div>
           )}
         </div>
 
         {tab === 'impact' ? (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Panel surface="paper" padding="lg">
-                <div className="text-[13px] text-[var(--zw-ink-muted)]">Delivered batches</div>
-                <div className="mt-1 font-serif text-[34px] font-semibold tabular-nums text-[var(--zw-ink)]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--zw-border)] overflow-hidden rounded-[var(--zw-radius-card)] border border-[var(--zw-border)] bg-[var(--zw-surface)]">
+              <div className="px-5 py-4">
+                <div className="text-[12.5px] font-medium text-[var(--zw-ink-muted)]">Delivered batches</div>
+                <div className="mt-1 font-serif text-[32px] font-semibold leading-tight tabular-nums text-[var(--zw-ink)]">
                   <NumberFlow value={impactSummary.deliveredCount} />
                 </div>
-                <p className="mt-1 text-[12.5px] text-[var(--zw-ink-muted)]">
-                  Surplus listings distributed or completed
-                </p>
-              </Panel>
-              <Panel surface="paper" padding="lg">
-                <div className="text-[13px] text-[var(--zw-ink-muted)]">Servings delivered</div>
-                <div className="mt-1 font-serif text-[34px] font-semibold tabular-nums text-[var(--zw-oxblood)]">
+              </div>
+              <div className="px-5 py-4">
+                <div className="text-[12.5px] font-medium text-[var(--zw-ink-muted)]">Servings delivered</div>
+                <div className="mt-1 font-serif text-[32px] font-semibold leading-tight tabular-nums text-[var(--zw-oxblood)]">
                   <NumberFlow value={impactSummary.deliveredServings} />
                 </div>
-                <p className="mt-1 text-[12.5px] text-[var(--zw-ink-muted)]">
-                  Reached partner shelters and kitchens
-                </p>
-              </Panel>
-              <Panel surface="paper" padding="lg">
-                <div className="text-[13px] text-[var(--zw-ink-muted)]">Estimated food rescued</div>
-                <div className="mt-1 font-serif text-[34px] font-semibold tabular-nums text-[var(--zw-ink)]">
+              </div>
+              <div className="px-5 py-4">
+                <div className="text-[12.5px] font-medium text-[var(--zw-ink-muted)]">Estimated food rescued</div>
+                <div className="mt-1 font-serif text-[32px] font-semibold leading-tight tabular-nums text-[var(--zw-ink)]">
                   <NumberFlow value={impactSummary.totalKg} /> kg
                 </div>
-                <p className="mt-1 text-[12.5px] text-[var(--zw-ink-muted)]">
-                  Across eligible donor postings
-                </p>
-              </Panel>
+              </div>
             </div>
 
             <Panel surface="paper" padding="lg" className="space-y-3">
@@ -454,6 +532,7 @@ export function DonorDashboardPage() {
                       ? Math.round(((don.totalServings - don.remainingServings) / don.totalServings) * 100)
                       : 0;
                   const donorOrg = organizations.find((o) => o.id === don.donorId);
+                  const riskPred = expiryRisksByDonationId.get(don.id);
 
                   return (
                     <button
@@ -482,7 +561,16 @@ export function DonorDashboardPage() {
                             {effectiveScopeAll && donorOrg ? ` · ${donorOrg.name}` : ''}
                           </p>
                         </div>
-                        <DonationStatusBadge status={don.status} />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {riskPred && (riskPred.tier === 'critical' || riskPred.tier === 'elevated') && (
+                            <Badge tone={riskPred.tier === 'critical' ? 'error' : 'review'}>
+                              {riskPred.tier === 'critical'
+                                ? `Critical risk · ${riskPred.riskPct}%`
+                                : `Elevated risk · ${riskPred.riskPct}%`}
+                            </Badge>
+                          )}
+                          <DonationStatusBadge status={don.status} />
+                        </div>
                       </div>
 
                       <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[12.5px]">
@@ -538,17 +626,29 @@ export function DonorDashboardPage() {
                 </div>
 
                 {/* Key factual specs */}
-                <dl className="grid grid-cols-2 border-y border-[var(--zw-border)] divide-x divide-[var(--zw-border)] text-[13px]">
-                  <div className="py-2.5 pr-3">
+                <dl className="grid grid-cols-2 sm:grid-cols-3 border-y border-[var(--zw-border)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--zw-border)] text-[13px]">
+                  <div className="py-2.5 sm:pr-3">
                     <dt className="text-[var(--zw-ink-muted)]">Remaining / Total</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-[var(--zw-ink)]">
                       {selectedDonation.remainingServings} / {selectedDonation.totalServings} servings
                     </dd>
                   </div>
-                  <div className="py-2.5 pl-4">
+                  <div className="py-2.5 sm:px-3">
                     <dt className="text-[var(--zw-ink-muted)]">Prepared at</dt>
                     <dd className="mt-0.5 font-medium tabular-nums text-[var(--zw-ink)]">
                       {formatDateTime(selectedDonation.preparedAt)}
+                    </dd>
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 py-2.5 sm:pl-3">
+                    <dt className="text-[var(--zw-ink-muted)]">Nearby NGOs</dt>
+                    <dd className="mt-0.5 font-medium tabular-nums text-[var(--zw-ink)]">
+                      {selectedNearbyNgos
+                        ? selectedNearbyNgos.count > 0 && selectedNearbyNgos.nearestKm !== null
+                          ? `${selectedNearbyNgos.count} matched · ${selectedNearbyNgos.nearestKm.toFixed(1)} km`
+                          : 'None matched'
+                        : selectedDonation.status === 'requires_review'
+                          ? 'Awaiting release'
+                          : 'Closed'}
                     </dd>
                   </div>
                 </dl>
@@ -640,6 +740,9 @@ export function DonorDashboardPage() {
                 {/* Preliminary Screening Breakdown */}
                 <ScreeningPanel screening={selectedDonation.screening} variant="inline" />
 
+                {/* ML Expiry-Risk Forecast */}
+                {selectedRisk && <ExpiryRiskCard prediction={selectedRisk} variant="inline" />}
+
                 {/* Allocations & Pickups for this donation */}
                 <div className="space-y-2.5">
                   <div className="text-[13px] font-semibold text-[var(--zw-ink)]">
@@ -704,9 +807,20 @@ export function DonorDashboardPage() {
                   events={selectedEvents}
                 />
 
-                {/* Contextual Cancel action */}
-                {['available', 'matched', 'allocated', 'requires_review'].includes(selectedDonation.status) && (
-                  <div className="border-t border-[var(--zw-border)] pt-3 flex justify-end">
+                {/* Inspector footer actions */}
+                <div className="border-t border-[var(--zw-border)] pt-3 flex flex-wrap items-center justify-between gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setDuplicateTemplate(selectedDonation);
+                      setCreateOpen(true);
+                    }}
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    Duplicate batch
+                  </Button>
+                  {['available', 'matched', 'allocated', 'requires_review'].includes(selectedDonation.status) && (
                     <Button
                       size="sm"
                       variant="danger"
@@ -714,8 +828,8 @@ export function DonorDashboardPage() {
                     >
                       Cancel donation
                     </Button>
-                  </div>
-                )}
+                  )}
+                </div>
               </Panel>
             ) : (
               <EmptyState
@@ -744,6 +858,7 @@ export function DonorDashboardPage() {
               </span>
             </div>
             <ScreeningPanel screening={selectedDonation.screening} variant="inline" />
+            {selectedRisk && <ExpiryRiskCard prediction={selectedRisk} variant="inline" />}
             <div className="space-y-2">
               <div className="text-[13px] font-semibold text-[var(--zw-ink)]">
                 Recipient NGO allocations ({selectedAllocations.length})
@@ -791,8 +906,20 @@ export function DonorDashboardPage() {
               )}
             </div>
             <LifecycleTimeline currentStatus={selectedDonation.status} events={selectedEvents} />
-            {['available', 'matched', 'allocated', 'requires_review'].includes(selectedDonation.status) && (
-              <div className="border-t border-[var(--zw-border)] pt-3 flex justify-end">
+            <div className="border-t border-[var(--zw-border)] pt-3 flex flex-wrap items-center justify-between gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setMobileInspectorOpen(false);
+                  setDuplicateTemplate(selectedDonation);
+                  setCreateOpen(true);
+                }}
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                Duplicate batch
+              </Button>
+              {['available', 'matched', 'allocated', 'requires_review'].includes(selectedDonation.status) && (
                 <Button
                   size="sm"
                   variant="danger"
@@ -803,17 +930,22 @@ export function DonorDashboardPage() {
                 >
                   Cancel donation
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </Dialog>
       )}
 
       <CreateDonationDialog
         open={createOpen}
-        onOpenChange={setCreateOpen}
+        onOpenChange={(next) => {
+          setCreateOpen(next);
+          if (!next) setDuplicateTemplate(null);
+        }}
         donor={activeDonor}
+        initialTemplate={duplicateTemplate}
         onCreated={(created) => {
+          setDuplicateTemplate(null);
           setSelectedId(created.id);
           if (created.status === 'requires_review') setTab('review');
           else if (created.status === 'ineligible') setTab('history');
