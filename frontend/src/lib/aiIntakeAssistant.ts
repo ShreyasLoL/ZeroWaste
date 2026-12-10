@@ -77,19 +77,19 @@ const VALID_DIETARY = new Set<DietaryTag>([
 const ALLERGEN_KEYWORDS: Array<{ allergen: Allergen; pattern: RegExp }> = [
   {
     allergen: 'dairy',
-    pattern: /\b(paneer|curd|yogurt|raita|milk|butter|ghee|cream|cheese|khoya|lassi|kheer|payasam)\b/i,
+    pattern: /\b(paneer|curd|yogurt|raita|milk|butter|ghee|cream|cheese|khoya|lassi|kheer|payasam|makhani|malai|rabri|rasmalai|gulab jamun|kulfi|shrikhand|buttermilk|chaas)\b/i,
   },
   {
     allergen: 'gluten',
-    pattern: /\b(roti|rotis|naan|chapati|chappati|paratha|parathas|bread|bun|buns|roll|rolls|wheat|atta|maida|pasta|noodles|samosa|pastry|cake|biscuit)\b/i,
+    pattern: /\b(roti|rotis|naan|chapati|chappati|paratha|parathas|bread|bun|buns|roll|rolls|wheat|atta|maida|pasta|noodles|samosa|pastry|cake|biscuit|puri|poori|bhature|kulcha|pav|kachori|momos|momo|croissant|muffin|pizza|burger|sandwich)\b/i,
   },
   {
     allergen: 'nuts',
-    pattern: /\b(cashew|kaju|almond|badam|peanut|groundnut|walnut|pistachio|pista|hazelnut|korma|halwa|barfi)\b/i,
+    pattern: /\b(cashew|kaju|almond|badam|peanut|groundnut|walnut|pistachio|pista|hazelnut|korma|halwa|barfi|chikki|shahi|navratan|malai kofta)\b/i,
   },
   {
     allergen: 'soy',
-    pattern: /\b(soy|soya|tofu|soybean|teriyaki|edamame)\b/i,
+    pattern: /\b(soy|soya|tofu|soybean|teriyaki|edamame|manchurian|chilli paneer|hakka)\b/i,
   },
   {
     allergen: 'eggs',
@@ -106,10 +106,10 @@ const ALLERGEN_KEYWORDS: Array<{ allergen: Allergen; pattern: RegExp }> = [
 ];
 
 function inferCategoryFromText(text: string): DonationCategory {
-  if (/\b(milk|curd|yogurt|paneer|buttermilk|lassi|dairy|raita|cheesecake)\b/i.test(text) && !/\b(biryani|rice|roti|curry|meals?)\b/i.test(text)) {
+  if (/\b(kulfi|ice cream|shrikhand|rasmalai|milk|curd|yogurt|paneer|buttermilk|lassi|dairy|raita|cheesecake)\b/i.test(text) && !/\b(biryani|rice|roti|curry|meals?|makhani)\b/i.test(text)) {
     return 'dairy_chilled';
   }
-  if (/\b(bread|buns?|rolls?|pastry|pastries|croissant|muffin|bakery|loaf|loaves|cake)\b/i.test(text)) {
+  if (/\b(jalebi|gulab jamun|barfi|halwa|ladoo|laddoo|donuts?|cupcakes?|bread|buns?|rolls?|pastry|pastries|croissant|muffin|bakery|loaf|loaves|cake)\b/i.test(text) && !/\b(biryani|curry|roti|sambar|dal)\b/i.test(text)) {
     return 'bakery_pastry';
   }
   if (/\b(fruit|vegetable|veggies|produce|greens|banana|apple|tomato|salad|spinach)\b/i.test(text) && !/\b(cooked|rice|curry|sambar|dal|biryani)\b/i.test(text)) {

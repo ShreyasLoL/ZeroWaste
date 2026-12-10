@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { extractSurplusFromTextLocal } from '@/lib/aiIntakeAssistant';
 import {
+  blendVisionPasses,
+  fuseDishAndCategoryLogits,
   getFoodVisionMetadata,
   interpretVisionLogits,
 } from '@/lib/foodVisionModel';
@@ -127,5 +129,47 @@ describe('ZeroWaste AI & ML subsystems', () => {
     expect(spoiledKulfi.suggestedAllergens).toEqual(expect.arrayContaining(['dairy', 'nuts']));
     expect(spoiledKulfi.freshnessStatus).toBe('spoilage_concern');
     expect(spoiledKulfi.visualFreshnessNote).toMatch(/spoilage warning/i);
+  });
+
+  it('fuses category priors, blends multi-view TTA logits, and flags low-confidence visual matches', () => {
+    // 1. Category fusion boosts dishes matching the dominant category (dairy_chilled = idx 3)
+    const rawDish = new Array<number>(20).fill(0);
+    const fused = fuseDishAndCategoryLogits(rawDish, [0.02, 0.02, 0.02, 0.94], 0.5);
+    expect(fused[18]!).toBeGreaterThan(fused[0]!); // kulfi_icecream > biryani
+
+    // 2. Weighted TTA blending averages passes proportionally
+    const blended = blendVisionPasses([
+      { dishLogits: [4.0, 0.0], catLogits: [3.0, 0.0], freshnessLogit: 2.0, weight: 0.6 },
+      { dishLogits: [0.0, 4.0], catLogits: [1.0, 2.0], freshnessLogit: 0.0, weight: 0.4 },
+    ]);
+    expect(blended.dishLogits[0]).toBeCloseTo(2.4, 5);
+    expect(blended.dishLogits[1]).toBeCloseTo(1.6, 5);
+    expect(blended.freshnessLogit).toBeCloseTo(1.2, 5);
+
+    // 3. Ambiguous nearly-tied top-2 dish logits flag isLowConfidence = true
+    const tiedDishes = Array.from({ length: 20 }, (_, i) => (i === 0 || i === 1 ? 3.5 : -2.0));
+    const ambiguous = interpretVisionLogits([4.0, 0.0, 0.0, 0.0], 2.0, tiedDishes);
+    expect(ambiguous.isLowConfidence).toBe(true);
+
+    // 4. Clear dominant logit reports isLowConfidence = false
+    const clearDishes = Array.from({ length: 20 }, (_, i) => (i === 4 ? 6.0 : -1.0));
+    const clear = interpretVisionLogits([5.0, 0.0, 0.0, 0.0], 3.0, clearDishes);
+    expect(clear.isLowConfidence).toBe(false);
+  });
+
+  it('recognizes expanded Indian cuisine allergens and sweet/dairy categories in offline NLP', () => {
+    const northIndian = extractSurplusFromTextLocal(
+      '12 kg dal makhani and 35 butter kulcha, kept hot 30 mins ago',
+      false,
+    );
+    expect(northIndian.category).toBe('cooked_meals');
+    expect(northIndian.allergens).toEqual(expect.arrayContaining(['dairy', 'gluten']));
+
+    const sweets = extractSurplusFromTextLocal('4 trays gulab jamun and kaju barfi', false);
+    expect(sweets.category).toBe('bakery_pastry');
+    expect(sweets.allergens).toEqual(expect.arrayContaining(['dairy', 'nuts']));
+
+    const streetFood = extractSurplusFromTextLocal('30 veg momos with chilli sauce', false);
+    expect(streetFood.allergens).toContain('gluten');
   });
 });

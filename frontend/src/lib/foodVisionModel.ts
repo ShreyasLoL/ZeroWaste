@@ -33,12 +33,14 @@ export interface InterpretedVisionResult {
   suggestedAllergens: Allergen[];
   suggestedDietaryTags: DietaryTag[];
   visualFreshnessNote: string;
+  isLowConfidence: boolean;
 }
 
 export interface FoodVisionPrediction extends InterpretedVisionResult {
   inferenceMs: number;
   modelVersion: string;
   gpuTrainedOn: string;
+  ttaViews?: number;
 }
 
 export interface FoodVisionMetadata {
@@ -167,6 +169,64 @@ function softmax(logits: number[]): number[] {
 }
 
 /**
+ * Fuses 20-dish logits with log-probabilities from the 96.3%-accurate 4-category head
+ * so visually ambiguous dishes are steered toward the higher-accuracy food category.
+ */
+export function fuseDishAndCategoryLogits(
+  dishLogits: number[],
+  catProbs: number[],
+  priorWeight = 0.35,
+): number[] {
+  return DISH_CATALOG.map((entry, idx) => {
+    const baseLogit = dishLogits[idx] ?? -10;
+    const catIdx = VISION_CATEGORIES.indexOf(entry.category);
+    if (catIdx < 0) return baseLogit;
+    const catProb = Math.max(catProbs[catIdx] ?? 1e-4, 1e-4);
+    return baseLogit + priorWeight * Math.log(catProb);
+  });
+}
+
+export interface VisionLogitPass {
+  dishLogits: number[];
+  catLogits: number[];
+  freshnessLogit: number;
+  weight: number;
+}
+
+/**
+ * Computes weighted average logits across multiple Test-Time Augmentation (TTA) image views.
+ */
+export function blendVisionPasses(passes: VisionLogitPass[]): {
+  dishLogits: number[];
+  catLogits: number[];
+  freshnessLogit: number;
+} {
+  if (passes.length === 0) {
+    return { dishLogits: [], catLogits: [], freshnessLogit: 0 };
+  }
+  const totalWeight = passes.reduce((sum, p) => sum + p.weight, 0) || 1;
+  const dishLen = passes[0]!.dishLogits.length;
+  const catLen = passes[0]!.catLogits.length;
+
+  const dishLogits = new Array<number>(dishLen).fill(0);
+  const catLogits = new Array<number>(catLen).fill(0);
+  let freshnessLogit = 0;
+
+  for (const pass of passes) {
+    const w = pass.weight / totalWeight;
+    for (let i = 0; i < dishLen; i++) {
+      dishLogits[i] = (dishLogits[i] ?? 0) + (pass.dishLogits[i] ?? 0) * w;
+    }
+    for (let i = 0; i < catLen; i++) {
+      catLogits[i] = (catLogits[i] ?? 0) + (pass.catLogits[i] ?? 0) * w;
+    }
+    freshnessLogit += pass.freshnessLogit * w;
+  }
+
+  return { dishLogits, catLogits, freshnessLogit };
+}
+
+/**
  * Pure post-processing over raw MobileNetV3-Large ONNX logits (20 dishes, 4 categories,
  * and visual freshness) so calibration and dietary hints can be unit-tested cleanly without WASM.
  */
@@ -196,7 +256,8 @@ export function interpretVisionLogits(
 
   if (dishLogits && dishLogits.length > 0) {
     const safeDishLogits = DISH_CATALOG.map((_, idx) => dishLogits[idx] ?? -10);
-    const dishProbs = softmax(safeDishLogits);
+    const fusedDishLogits = fuseDishAndCategoryLogits(safeDishLogits, catProbs);
+    const dishProbs = softmax(fusedDishLogits);
     const rankedDishes = DISH_CATALOG.map((entry, idx) => ({
       entry,
       confidencePct: Math.round((dishProbs[idx] ?? 0) * 100),
@@ -211,6 +272,10 @@ export function interpretVisionLogits(
       confidencePct,
     }));
   }
+
+  const isLowConfidence =
+    dishConfidencePct < 55 ||
+    (topDishes.length >= 2 && dishConfidencePct - topDishes[1]!.confidencePct < 12);
 
   const predictedCategory = matchedDishEntry?.category ?? bestCat.category;
   const categoryLabel = CATEGORY_LABELS[predictedCategory];
@@ -251,6 +316,7 @@ export function interpretVisionLogits(
     ).slice(),
     suggestedDietaryTags: (matchedDishEntry?.dietaryTags ?? []).slice(),
     visualFreshnessNote,
+    isLowConfidence,
   };
 }
 
@@ -298,10 +364,49 @@ export function preloadFoodVisionModel(): void {
   void getVisionSession().catch(() => undefined);
 }
 
-async function preprocessImageToTensorData(
+function extractNormalizedCrop(
+  img: HTMLImageElement,
+  ctx: CanvasRenderingContext2D,
+  cropRatio: number,
+  flipHorizontal: boolean,
+): Float32Array {
+  const width = img.naturalWidth || img.width;
+  const height = img.naturalHeight || img.height;
+  const minSide = Math.min(width, height);
+  const side = minSide * cropRatio;
+  const sx = Math.max(0, (width - side) / 2);
+  const sy = Math.max(0, (height - side) / 2);
+
+  ctx.save();
+  ctx.clearRect(0, 0, 224, 224);
+  if (flipHorizontal) {
+    ctx.translate(224, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, 224, 224);
+  ctx.restore();
+
+  const rgba = ctx.getImageData(0, 0, 224, 224).data;
+  const pixelCount = 224 * 224;
+  const chw = new Float32Array(3 * pixelCount);
+
+  for (let i = 0; i < pixelCount; i++) {
+    const base = i * 4;
+    const r = (rgba[base] ?? 0) / 255;
+    const g = (rgba[base + 1] ?? 0) / 255;
+    const b = (rgba[base + 2] ?? 0) / 255;
+    chw[i] = (r - IMAGENET_MEAN[0]) / IMAGENET_STD[0];
+    chw[pixelCount + i] = (g - IMAGENET_MEAN[1]) / IMAGENET_STD[1];
+    chw[pixelCount * 2 + i] = (b - IMAGENET_MEAN[2]) / IMAGENET_STD[2];
+  }
+
+  return chw;
+}
+
+async function preprocessImageToTtaViews(
   dataUrlOrBase64: string,
   mimeType: string,
-): Promise<Float32Array> {
+): Promise<Array<{ tensor: Float32Array; weight: number }>> {
   const src = dataUrlOrBase64.startsWith('data:')
     ? dataUrlOrBase64
     : `data:${mimeType};base64,${dataUrlOrBase64}`;
@@ -321,32 +426,16 @@ async function preprocessImageToTensorData(
     throw new Error('2D canvas unavailable for image preprocessing.');
   }
 
-  // Center-crop to square cleanly matching eval transforms (`Resize(256) -> CenterCrop(224)`)
-  const minSide = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
-  const sx = Math.max(0, ((img.naturalWidth || img.width) - minSide) / 2);
-  const sy = Math.max(0, ((img.naturalHeight || img.height) - minSide) / 2);
-  ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, 224, 224);
-
-  const rgba = ctx.getImageData(0, 0, 224, 224).data;
-  const pixelCount = 224 * 224;
-  const chw = new Float32Array(3 * pixelCount);
-
-  for (let i = 0; i < pixelCount; i++) {
-    const base = i * 4;
-    const r = (rgba[base] ?? 0) / 255;
-    const g = (rgba[base + 1] ?? 0) / 255;
-    const b = (rgba[base + 2] ?? 0) / 255;
-    chw[i] = (r - IMAGENET_MEAN[0]) / IMAGENET_STD[0];
-    chw[pixelCount + i] = (g - IMAGENET_MEAN[1]) / IMAGENET_STD[1];
-    chw[pixelCount * 2 + i] = (b - IMAGENET_MEAN[2]) / IMAGENET_STD[2];
-  }
-
-  return chw;
+  return [
+    { tensor: extractNormalizedCrop(img, ctx, 0.875, false), weight: 0.45 },
+    { tensor: extractNormalizedCrop(img, ctx, 0.875, true), weight: 0.35 },
+    { tensor: extractNormalizedCrop(img, ctx, 1.0, false), weight: 0.2 },
+  ];
 }
 
 /**
  * Runs ZeroWaste's Colab-trained MobileNetV3-Large triple-head ONNX model directly in the browser
- * via `onnxruntime-web/wasm` (`12.29 MB`, 20 dishes + 4 categories + freshness, zero API keys required).
+ * via `onnxruntime-web/wasm` (`12.29 MB`, 20 dishes + 4 categories + freshness, 3-view TTA).
  */
 export async function classifyFoodImageFile(
   dataUrlOrBase64: string,
@@ -354,24 +443,36 @@ export async function classifyFoodImageFile(
 ): Promise<FoodVisionPrediction> {
   const runInference = async (): Promise<FoodVisionPrediction> => {
     const start = performance.now();
-    const [ort, session, tensorData] = await Promise.all([
+    const [ort, session, views] = await Promise.all([
       import('onnxruntime-web/wasm'),
       getVisionSession(),
-      preprocessImageToTensorData(dataUrlOrBase64, mimeType),
+      preprocessImageToTtaViews(dataUrlOrBase64, mimeType),
     ]);
 
-    const inputTensor = new ort.Tensor('float32', tensorData, [1, 3, 224, 224]);
-    const outputs = await session.run({ image: inputTensor });
-    const dishData = Array.from((outputs.dish_logits?.data as Float32Array) ?? []);
-    const catData = Array.from((outputs.category_logits?.data as Float32Array) ?? []);
-    const freshData = (outputs.freshness_logit?.data as Float32Array | undefined)?.[0] ?? 0;
+    const passes: VisionLogitPass[] = [];
+    for (const view of views) {
+      const inputTensor = new ort.Tensor('float32', view.tensor, [1, 3, 224, 224]);
+      const outputs = await session.run({ image: inputTensor });
+      passes.push({
+        dishLogits: Array.from((outputs.dish_logits?.data as Float32Array) ?? []),
+        catLogits: Array.from((outputs.category_logits?.data as Float32Array) ?? []),
+        freshnessLogit: (outputs.freshness_logit?.data as Float32Array | undefined)?.[0] ?? 0,
+        weight: view.weight,
+      });
+    }
 
-    const interpreted = interpretVisionLogits(catData, freshData, dishData);
+    const blended = blendVisionPasses(passes);
+    const interpreted = interpretVisionLogits(
+      blended.catLogits,
+      blended.freshnessLogit,
+      blended.dishLogits,
+    );
     return {
       ...interpreted,
       inferenceMs: Math.max(1, Math.round(performance.now() - start)),
       modelVersion: visionMeta.version,
       gpuTrainedOn: visionMeta.gpuName,
+      ttaViews: views.length,
     };
   };
 
