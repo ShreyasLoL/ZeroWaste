@@ -5,17 +5,13 @@ import { DemoBanner } from '@/components/ui/EmptyState';
 import { Panel } from '@/components/ui/Panel';
 import { usePlatformStore } from '@/hooks/usePlatformStore';
 import { getFoodVisionMetadata } from '@/lib/foodVisionModel';
-import { computeRecommendationsForNgo } from '@/lib/matching';
 import {
   getSpoilageModelMetadata,
   predictDonationExpiryRisk,
 } from '@/lib/spoilageRiskModel';
 
 export function IntelligencePage() {
-  const { organizations, donations, allocations, activeNgoId } = usePlatformStore();
-  const activeNgo =
-    organizations.find((o) => o.id === activeNgoId && o.role === 'ngo') ??
-    organizations.find((o) => o.role === 'ngo')!;
+  const { organizations, donations } = usePlatformStore();
   const ngoOrgs = organizations.filter((o) => o.role === 'ngo');
   const modelMeta = getSpoilageModelMetadata();
   const visionMeta = getFoodVisionMetadata();
@@ -32,30 +28,6 @@ export function IntelligencePage() {
     },
     { low: 0, elevated: 0, critical: 0 },
   );
-
-  const sampleRecommendations = computeRecommendationsForNgo(
-    activeNgo,
-    donations,
-    organizations,
-    allocations,
-  ).slice(0, 2);
-
-  const contractPreview = {
-    endpoint: 'POST /v1/matching/recommend',
-    mode: 'explainable_7_factor_scorer + on_device_ml',
-    ngo_id: activeNgo.id,
-    recommendations: sampleRecommendations.map((r) => ({
-      donation_id: r.donationId,
-      compatibility_index: r.compatibilityIndex,
-      schematic_distance_km: r.schematicDistanceKm,
-      recommended_servings: r.recommendedServings,
-      factors: r.factors.map((f) => ({
-        key: f.key,
-        score: f.score,
-        weight: f.weight,
-      })),
-    })),
-  };
 
   return (
     <AppShell workspaceRole="network">
@@ -198,21 +170,6 @@ export function IntelligencePage() {
               </div>
             ))}
           </div>
-        </Panel>
-
-        {/* FastAPI Contract Preview */}
-        <Panel surface="parchment" padding="md" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15px] font-semibold text-[var(--zw-ink)]">
-              Live intelligence payload contract preview ({activeNgo.name})
-            </h2>
-            <span className="font-mono text-[12px] text-[var(--zw-ink-muted)]">
-              /v1/matching/recommend
-            </span>
-          </div>
-          <pre className="overflow-x-auto rounded-[var(--zw-radius-control)] border border-[var(--zw-border)] bg-[var(--zw-surface)] p-4 font-mono text-[12px] leading-[1.55] text-[var(--zw-ink)]">
-            {JSON.stringify(contractPreview, null, 2)}
-          </pre>
         </Panel>
       </div>
     </AppShell>

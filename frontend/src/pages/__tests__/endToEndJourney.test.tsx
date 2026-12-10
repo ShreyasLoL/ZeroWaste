@@ -260,7 +260,9 @@ describe('ZeroWaste rendered UI integration', () => {
     // 3. Intelligence page reflects live session data and supports keyboard selection
     const intelView = renderAt('/intelligence');
     expect(screen.getByRole('heading', { name: /intelligence & allocation network/i })).toBeInTheDocument();
-    expect(screen.getByText(/POST \/v1\/matching\/recommend/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /trained expiry-risk mlp/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /on-device 20-dish food vision cnn/i })).toBeInTheDocument();
+    expect(screen.queryByText(/POST \/v1\/matching\/recommend/i)).not.toBeInTheDocument();
     const donorNodeBtn = screen.getByRole('button', { name: /donor node deccan culinary commissary/i });
     fireEvent.keyDown(donorNodeBtn, { key: 'Enter' });
     expect(screen.getByText(/active session donations/i)).toBeInTheDocument();
